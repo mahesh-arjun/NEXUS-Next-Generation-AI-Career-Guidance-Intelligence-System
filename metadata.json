@@ -1,0 +1,6 @@
+{
+  "name": "NEXUS — AI Career Intelligence OS",
+  "description": "AI-powered personal career operating system transforming student career confusion into a structured, evolving career journey.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
