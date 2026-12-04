@@ -1,6 +1,7 @@
 /**
  * @fileoverview Student Profile, Adaptive Memory & Privacy controls for NEXUS OS.
- * Enables full inspection, editing, JSON export, demo reset, and local memory clearing.
+ * Enables full inspection, editing, JSON export, schema-validated JSON import,
+ * demo reset, and local memory clearing.
  */
 
 'use client';
@@ -11,6 +12,7 @@ import { AcademicStage, NexusAppState, StudentProfile } from '@/lib/nexus-types'
 import { ACADEMIC_STAGES } from '@/lib/nexus-config';
 import { INITIAL_DEMO_STATE } from '@/lib/nexus-demo-data';
 import { sanitizeTextInput } from '@/lib/nexus-security';
+import { downloadTextFile } from '@/lib/utils';
 import { ProblemSolverBanner } from './nexus-problem-banner';
 
 export interface SettingsAndMemoryModuleProps {
@@ -60,18 +62,11 @@ export function SettingsAndMemoryModule({
   };
 
   const handleExportJSON = () => {
-    const dataStr =
-      'data:text/json;charset=utf-8,' +
-      encodeURIComponent(JSON.stringify(state, null, 2));
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute(
-      'download',
-      `nexus_profile_${form.name.replace(/\s+/g, '_')}.json`
+    downloadTextFile(
+      JSON.stringify(state, null, 2),
+      `nexus_profile_${form.name.replace(/\s+/g, '_')}.json`,
+      'application/json'
     );
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
     setStatusNotice('Exported complete student career memory as JSON.');
   };
 
@@ -87,22 +82,16 @@ export function SettingsAndMemoryModule({
   };
 
   return (
-    <div className="space-y-6">
-      <ProblemSolverBanner section="settings" />
-
-      <div className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="text-xs text-cyan-300 font-medium">
-            Adaptive Career Memory · Full Student Data Ownership (Inspect, Edit,
-            Export, Import, Reset)
+    <div className="space-y-7">
+      <div className="p-6 rounded-xl bg-[#10141E] border border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="space-y-1">
+          <div className="text-xs text-sky-400 font-medium">
+            Adaptive Career Memory · Full Student Data Ownership
           </div>
-          <h2
-            className="text-xl font-bold text-slate-100 mt-1"
-            style={{ fontFamily: 'var(--font-display), sans-serif' }}
-          >
+          <h2 className="text-xl font-bold text-slate-50">
             Student Profile & Persistence Controls
           </h2>
-          <p className="text-xs text-slate-300 mt-0.5">
+          <p className="text-xs text-slate-400 max-w-2xl leading-relaxed">
             NEXUS never collects sensitive government IDs (Aadhaar/PAN) or
             passwords. All data persists locally in your browser with full JSON
             export and schema-validated import.
@@ -114,9 +103,9 @@ export function SettingsAndMemoryModule({
             type="button"
             onClick={handleExportJSON}
             aria-label="Export student career memory as JSON file"
-            className="px-3.5 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-lg flex items-center gap-1.5"
+            className="px-3.5 py-2 text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 border border-white/[0.1] rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
           >
-            <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+            <FileDown className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
             <span>Export Memory JSON</span>
           </button>
           <button
@@ -124,7 +113,7 @@ export function SettingsAndMemoryModule({
             aria-expanded={showImportPanel}
             onClick={() => setShowImportPanel((v) => !v)}
             aria-label="Toggle import career memory JSON panel"
-            className="px-3.5 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-lg"
+            className="px-3.5 py-2 text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] text-amber-300 border border-white/[0.1] rounded-lg transition-colors whitespace-nowrap"
           >
             Import Memory JSON
           </button>
@@ -138,9 +127,9 @@ export function SettingsAndMemoryModule({
               );
             }}
             aria-label="Reset profile to demonstration student Aarav Sharma"
-            className="px-3.5 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 rounded-lg flex items-center gap-1.5"
+            className="px-3.5 py-2 text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 border border-white/[0.1] rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <RotateCcw className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
             <span>Reset to Demo Student</span>
           </button>
           <button
@@ -152,7 +141,7 @@ export function SettingsAndMemoryModule({
               );
             }}
             aria-label="Delete stored browser memory"
-            className="px-3.5 py-2 text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 rounded-lg flex items-center gap-1.5"
+            className="px-3.5 py-2 text-xs font-medium bg-rose-500/12 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Delete Stored Memory</span>
@@ -164,7 +153,7 @@ export function SettingsAndMemoryModule({
         <form
           onSubmit={handleRunImport}
           aria-label="Import Student Career Memory JSON"
-          className="p-4 rounded-xl bg-[#0F1626] border border-amber-500/40 space-y-3"
+          className="p-6 rounded-xl bg-[#10141E] border border-amber-400/35 space-y-3"
         >
           <label
             htmlFor="import-json-textarea"
@@ -178,12 +167,12 @@ export function SettingsAndMemoryModule({
             value={importJsonText}
             onChange={(e) => setImportJsonText(e.target.value)}
             placeholder='{"profile": {"name": "Aarav Sharma", "branch": "ECE", ...}}'
-            className="w-full bg-[#080C16] border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-100"
+            className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg p-3.5 text-xs font-mono text-slate-100 focus:outline-none"
           />
           <button
             type="submit"
             aria-label="Validate and restore imported JSON memory"
-            className="px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg"
+            className="px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors"
           >
             Validate & Restore Memory
           </button>
@@ -194,7 +183,7 @@ export function SettingsAndMemoryModule({
         <div
           role="status"
           aria-live="polite"
-          className="p-3.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-300"
+          className="px-4 py-3 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-xs text-emerald-300"
         >
           {statusNotice}
         </div>
@@ -203,13 +192,13 @@ export function SettingsAndMemoryModule({
       <form
         onSubmit={handleSave}
         aria-label="Edit Student Profile and Constraints"
-        className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90 space-y-4"
+        className="p-6 rounded-xl bg-[#10141E] border border-white/[0.08] space-y-5"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label
               htmlFor="prof-name"
-              className="block text-xs text-slate-300 mb-1"
+              className="block text-xs text-slate-400 mb-1.5"
             >
               Student Name
             </label>
@@ -219,14 +208,14 @@ export function SettingsAndMemoryModule({
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+              className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="prof-stage"
-              className="block text-xs text-slate-300 mb-1"
+              className="block text-xs text-slate-400 mb-1.5"
             >
               Academic Level / Stage (India)
             </label>
@@ -239,7 +228,7 @@ export function SettingsAndMemoryModule({
                   academicStage: e.target.value as AcademicStage,
                 })
               }
-              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+              className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 focus:outline-none"
             >
               {ACADEMIC_STAGES.map((s) => (
                 <option key={s} value={s}>
@@ -252,7 +241,7 @@ export function SettingsAndMemoryModule({
           <div>
             <label
               htmlFor="prof-degree"
-              className="block text-xs text-slate-300 mb-1"
+              className="block text-xs text-slate-400 mb-1.5"
             >
               Degree / Stream (e.g., B.Tech, Diploma, Class 12 MPC)
             </label>
@@ -261,14 +250,14 @@ export function SettingsAndMemoryModule({
               type="text"
               value={form.degree}
               onChange={(e) => setForm({ ...form, degree: e.target.value })}
-              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+              className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="prof-branch"
-              className="block text-xs text-slate-300 mb-1"
+              className="block text-xs text-slate-400 mb-1.5"
             >
               Academic Branch / Specialization
             </label>
@@ -278,14 +267,14 @@ export function SettingsAndMemoryModule({
               required
               value={form.branch}
               onChange={(e) => setForm({ ...form, branch: e.target.value })}
-              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+              className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="prof-city"
-              className="block text-xs text-slate-300 mb-1"
+              className="block text-xs text-slate-400 mb-1.5"
             >
               City & State (Regional Job Market Context)
             </label>
@@ -296,14 +285,14 @@ export function SettingsAndMemoryModule({
               onChange={(e) =>
                 setForm({ ...form, institutionCity: e.target.value })
               }
-              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+              className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="prof-cgpa"
-              className="block text-xs text-slate-300 mb-1"
+              className="block text-xs text-slate-400 mb-1.5"
             >
               Current CGPA / Board Percentage
             </label>
@@ -314,14 +303,14 @@ export function SettingsAndMemoryModule({
               onChange={(e) =>
                 setForm({ ...form, cgpaOrPercentage: e.target.value })
               }
-              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+              className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="prof-hours"
-              className="block text-xs text-slate-300 mb-1"
+              className="block text-xs text-slate-400 mb-1.5"
             >
               Available Daily Study Hours
             </label>
@@ -335,14 +324,14 @@ export function SettingsAndMemoryModule({
               onChange={(e) =>
                 setForm({ ...form, dailyStudyHours: Number(e.target.value) })
               }
-              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+              className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 font-mono tabular-nums focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="prof-budget"
-              className="block text-xs text-slate-300 mb-1"
+              className="block text-xs text-slate-400 mb-1.5"
             >
               Monthly Learning Budget (INR ₹)
             </label>
@@ -356,14 +345,14 @@ export function SettingsAndMemoryModule({
               onChange={(e) =>
                 setForm({ ...form, monthlyBudgetINR: Number(e.target.value) })
               }
-              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+              className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 font-mono tabular-nums focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="prof-target"
-              className="block text-xs text-slate-300 mb-1"
+              className="block text-xs text-slate-400 mb-1.5"
             >
               Primary Target Career
             </label>
@@ -374,7 +363,7 @@ export function SettingsAndMemoryModule({
               onChange={(e) =>
                 setForm({ ...form, primaryTargetCareer: e.target.value })
               }
-              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+              className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 focus:outline-none"
             />
           </div>
         </div>
@@ -382,7 +371,7 @@ export function SettingsAndMemoryModule({
         <div>
           <label
             htmlFor="prof-style"
-            className="block text-xs text-slate-300 mb-1"
+            className="block text-xs text-slate-400 mb-1.5"
           >
             Preferred Working & Learning Style
           </label>
@@ -391,18 +380,20 @@ export function SettingsAndMemoryModule({
             type="text"
             value={form.workingStyle}
             onChange={(e) => setForm({ ...form, workingStyle: e.target.value })}
-            className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2 text-sm text-slate-100 focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
           aria-label="Save student profile and recalculate intelligence context"
-          className="px-5 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg"
+          className="px-5 py-2.5 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors"
         >
           Save Profile & Recalculate Intelligence Context
         </button>
       </form>
+
+      <ProblemSolverBanner section="settings" />
     </div>
   );
 }

@@ -82,336 +82,327 @@ export function CareerDiscoveryModule({
   };
 
   return (
-    <div className="space-y-6">
-      <ProblemSolverBanner section="discovery" />
-
-      <div className="p-4 rounded-xl bg-[#0F1626] border border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-amber-300 font-medium">
-            <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Career Exploration & Compatibility Assessment (Non-Clinical)</span>
-          </div>
-          <p className="text-xs text-slate-200 max-w-3xl">
-            This structured self-reflection evaluates your Indian academic stage ({profile.academicStage}), working style, and technical interests to surface compatible career pathways. It is an exploratory decision-support framework, not a clinical psychometric exam or guaranteed employment predictor.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleSaveProgress}
-          aria-label="Save assessment progress locally"
-          className="px-3.5 py-2 text-xs font-medium text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg whitespace-nowrap shrink-0"
-        >
-          {savedBanner ? 'Progress Saved Locally ✓' : 'Save Assessment Progress'}
-        </button>
-      </div>
-
+    <div className="space-y-7">
       <section
         aria-label="Multi-Dimensional Career Discovery Questionnaire"
-        className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90 space-y-5"
+        className="rounded-xl bg-[#10141E] border border-white/[0.08] overflow-hidden"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-          <div>
-            <h2
-              className="text-lg font-semibold text-slate-100"
-              style={{ fontFamily: 'var(--font-display), sans-serif' }}
-            >
+        <div className="p-6 border-b border-white/[0.07] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs text-amber-300 font-medium">
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Career Exploration & Compatibility Assessment (Non-Clinical)</span>
+            </div>
+            <h2 className="text-xl font-bold text-slate-50">
               Multi-Dimensional Career Discovery Assessment
             </h2>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-slate-400 max-w-2xl leading-relaxed">
               Step {step} of 3 · Profile Context: {profile.academicStage} (
-              {profile.branch})
+              {profile.branch}). Structured exploratory decision support — not a clinical psychometric exam.
             </p>
           </div>
-          <div
-            role="tablist"
-            aria-label="Assessment steps"
-            className="flex items-center gap-1.5"
-          >
-            {[1, 2, 3].map((s) => (
-              <button
-                key={s}
-                type="button"
-                role="tab"
-                aria-selected={step === s}
-                aria-label={`Assessment Step ${s}`}
-                onClick={() => setStep(s)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                  step === s
-                    ? 'bg-cyan-400 text-slate-950 font-semibold'
-                    : 'bg-[#080C16] text-slate-300 hover:text-slate-100 border border-slate-800'
-                }`}
-              >
-                Step {s}
-              </button>
-            ))}
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div
+              role="tablist"
+              aria-label="Assessment steps"
+              className="flex items-center gap-1 p-1 bg-white/[0.03] border border-white/[0.08] rounded-lg"
+            >
+              {[1, 2, 3].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  role="tab"
+                  aria-selected={step === s}
+                  aria-label={`Assessment Step ${s}`}
+                  onClick={() => setStep(s)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    step === s
+                      ? 'bg-sky-400 text-slate-950 font-semibold'
+                      : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  Step {s}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveProgress}
+              aria-label="Save assessment progress locally"
+              className="px-3.5 py-2 text-xs font-medium text-slate-200 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              {savedBanner ? 'Progress Saved Locally ✓' : 'Save Assessment Progress'}
+            </button>
           </div>
         </div>
 
-        {step === 1 && (
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="problem-solving-pref"
-                className="block text-xs font-semibold text-slate-200 mb-1.5"
-              >
-                1. How do you prefer approaching unfamiliar technical problems?
-              </label>
-              <textarea
-                id="problem-solving-pref"
-                rows={2}
-                value={form.problemSolvingPreference}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    problemSolvingPreference: e.target.value,
-                  })
-                }
-                className="w-full bg-[#080C16] border border-slate-800 rounded-lg p-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-3.5 rounded-lg bg-[#080C16] border border-slate-800">
+        <div className="p-6">
+          {step === 1 && (
+            <div className="space-y-6">
+              <div>
                 <label
-                  htmlFor="analytical-slider"
-                  className="flex justify-between text-xs font-medium text-slate-200"
+                  htmlFor="problem-solving-pref"
+                  className="block text-xs font-medium text-slate-200 mb-2"
                 >
-                  <span>Analytical & Math Rigor</span>
-                  <span className="font-mono text-cyan-300">
-                    {form.analyticalThinking}/5
-                  </span>
+                  1. How do you prefer approaching unfamiliar technical problems?
                 </label>
-                <input
-                  id="analytical-slider"
-                  type="range"
-                  min={1}
-                  max={5}
-                  value={form.analyticalThinking}
+                <textarea
+                  id="problem-solving-pref"
+                  rows={2}
+                  value={form.problemSolvingPreference}
                   onChange={(e) =>
                     setForm({
                       ...form,
-                      analyticalThinking: Number(e.target.value),
+                      problemSolvingPreference: e.target.value,
                     })
                   }
-                  className="mt-2 w-full accent-cyan-400"
+                  className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg p-3.5 text-sm text-slate-100 focus:outline-none transition-colors"
                 />
               </div>
 
-              <div className="p-3.5 rounded-lg bg-[#080C16] border border-slate-800">
-                <label
-                  htmlFor="creativity-slider"
-                  className="flex justify-between text-xs font-medium text-slate-200"
-                >
-                  <span>System Design & Creativity</span>
-                  <span className="font-mono text-cyan-300">
-                    {form.creativity}/5
-                  </span>
-                </label>
-                <input
-                  id="creativity-slider"
-                  type="range"
-                  min={1}
-                  max={5}
-                  value={form.creativity}
-                  onChange={(e) =>
-                    setForm({ ...form, creativity: Number(e.target.value) })
-                  }
-                  className="mt-2 w-full accent-cyan-400"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2 border-t border-white/[0.06]">
+                <div className="space-y-2.5 pt-2">
+                  <label
+                    htmlFor="analytical-slider"
+                    className="flex justify-between text-xs font-medium text-slate-200"
+                  >
+                    <span>Analytical & Math Rigor</span>
+                    <span className="font-mono tabular-nums text-sky-400">
+                      {form.analyticalThinking}/5
+                    </span>
+                  </label>
+                  <input
+                    id="analytical-slider"
+                    type="range"
+                    min={1}
+                    max={5}
+                    value={form.analyticalThinking}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        analyticalThinking: Number(e.target.value),
+                      })
+                    }
+                    className="w-full"
+                  />
+                </div>
+
+                <div className="space-y-2.5 pt-2">
+                  <label
+                    htmlFor="creativity-slider"
+                    className="flex justify-between text-xs font-medium text-slate-200"
+                  >
+                    <span>System Design & Creativity</span>
+                    <span className="font-mono tabular-nums text-sky-400">
+                      {form.creativity}/5
+                    </span>
+                  </label>
+                  <input
+                    id="creativity-slider"
+                    type="range"
+                    min={1}
+                    max={5}
+                    value={form.creativity}
+                    onChange={(e) =>
+                      setForm({ ...form, creativity: Number(e.target.value) })
+                    }
+                    className="w-full"
+                  />
+                </div>
+
+                <div className="space-y-2.5 pt-2">
+                  <label
+                    htmlFor="comm-slider"
+                    className="flex justify-between text-xs font-medium text-slate-200"
+                  >
+                    <span>Technical Communication</span>
+                    <span className="font-mono tabular-nums text-sky-400">
+                      {form.communication}/5
+                    </span>
+                  </label>
+                  <input
+                    id="comm-slider"
+                    type="range"
+                    min={1}
+                    max={5}
+                    value={form.communication}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        communication: Number(e.target.value),
+                      })
+                    }
+                    className="w-full"
+                  />
+                </div>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-[#080C16] border border-slate-800">
-                <label
-                  htmlFor="comm-slider"
-                  className="flex justify-between text-xs font-medium text-slate-200"
+              <div className="flex justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  aria-label="Continue to Assessment Step 2"
+                  className="px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors whitespace-nowrap"
                 >
-                  <span>Technical Communication</span>
-                  <span className="font-mono text-cyan-300">
-                    {form.communication}/5
-                  </span>
-                </label>
-                <input
-                  id="comm-slider"
-                  type="range"
-                  min={1}
-                  max={5}
-                  value={form.communication}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      communication: Number(e.target.value),
-                    })
-                  }
-                  className="mt-2 w-full accent-cyan-400"
-                />
+                  Continue to Step 2 →
+                </button>
               </div>
             </div>
+          )}
 
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                aria-label="Continue to Assessment Step 2"
-                className="px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg"
-              >
-                Continue to Step 2 →
-              </button>
-            </div>
-          </div>
-        )}
+          {step === 2 && (
+            <div className="space-y-6">
+              <div>
+                <span className="block text-xs font-medium text-slate-200 mb-3">
+                  2. Select technical domains that genuinely interest you:
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {DISCOVERY_TECHNICAL_TOPICS.map((topic) => {
+                    const active = form.technicalInterests.includes(topic);
+                    return (
+                      <button
+                        key={topic}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleInterest(topic)}
+                        className={`px-3.5 py-2.5 rounded-lg text-xs font-medium text-left border transition-colors ${
+                          active
+                            ? 'bg-sky-400/12 text-sky-300 border-sky-400/40'
+                            : 'bg-[#090C12] text-slate-300 border-white/[0.08] hover:border-white/[0.18] hover:text-white'
+                        }`}
+                      >
+                        {active ? '✓ ' : '+ '}
+                        {topic}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-        {step === 2 && (
-          <div className="space-y-4">
-            <div>
-              <span className="block text-xs font-semibold text-slate-200 mb-2">
-                2. Select technical domains that genuinely interest you:
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {DISCOVERY_TECHNICAL_TOPICS.map((topic) => {
-                  const active = form.technicalInterests.includes(topic);
-                  return (
+              <div className="pt-4 border-t border-white/[0.06]">
+                <span className="block text-xs font-medium text-slate-200 mb-3">
+                  3. Preferred Balance: Practical Building vs. Theoretical Research
+                </span>
+                <div className="inline-flex flex-wrap gap-1 p-1 bg-white/[0.03] border border-white/[0.08] rounded-lg">
+                  {(
+                    [
+                      'Mostly Practical',
+                      'Balanced',
+                      'Research & Theory',
+                    ] as const
+                  ).map((mode) => (
                     <button
-                      key={topic}
+                      key={mode}
                       type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleInterest(topic)}
-                      className={`p-3 rounded-lg text-xs font-medium text-left border transition-colors ${
-                        active
-                          ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
-                          : 'bg-[#080C16] text-slate-300 border-slate-800 hover:text-slate-100'
+                      aria-pressed={form.practicalVsTheoretical === mode}
+                      onClick={() =>
+                        setForm({ ...form, practicalVsTheoretical: mode })
+                      }
+                      className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                        form.practicalVsTheoretical === mode
+                          ? 'bg-sky-400 text-slate-950 font-semibold'
+                          : 'text-slate-300 hover:text-white'
                       }`}
                     >
-                      {active ? '✓ ' : '+ '}
-                      {topic}
+                      {mode}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  aria-label="Back to Assessment Step 1"
+                  className="px-4 py-2 text-xs font-medium text-slate-300 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] rounded-lg transition-colors"
+                >
+                  ← Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  aria-label="Continue to Assessment Step 3"
+                  className="px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors"
+                >
+                  Continue to Step 3 →
+                </button>
               </div>
             </div>
+          )}
 
-            <div>
-              <span className="block text-xs font-semibold text-slate-200 mb-2">
-                3. Preferred Balance: Practical Building vs. Theoretical
-                Research
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    'Mostly Practical',
-                    'Balanced',
-                    'Research & Theory',
-                  ] as const
-                ).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={form.practicalVsTheoretical === mode}
-                    onClick={() =>
-                      setForm({ ...form, practicalVsTheoretical: mode })
-                    }
-                    className={`px-4 py-2 rounded-lg text-xs font-medium border ${
-                      form.practicalVsTheoretical === mode
-                        ? 'bg-cyan-400 text-slate-950 border-cyan-400 font-semibold'
-                        : 'bg-[#080C16] text-slate-200 border-slate-800'
-                    }`}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex justify-between">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                aria-label="Back to Assessment Step 1"
-                className="px-4 py-2 text-xs font-medium text-slate-200 bg-slate-800 rounded-lg"
-              >
-                ← Back
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                aria-label="Continue to Assessment Step 3"
-                className="px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg"
-              >
-                Continue to Step 3 →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="work-env-input"
-                className="block text-xs font-semibold text-slate-200 mb-1.5"
-              >
-                4. Preferred Work Environment
-              </label>
-              <input
-                id="work-env-input"
-                type="text"
-                value={form.preferredWorkEnvironment}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    preferredWorkEnvironment: e.target.value,
-                  })
-                }
-                className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="personal-goal-input"
-                className="block text-xs font-semibold text-slate-200 mb-1.5"
-              >
-                5. Primary Personal & Academic Career Goal
-              </label>
-              <textarea
-                id="personal-goal-input"
-                rows={2}
-                value={form.personalGoal}
-                onChange={(e) =>
-                  setForm({ ...form, personalGoal: e.target.value })
-                }
-                className="w-full bg-[#080C16] border border-slate-800 rounded-lg p-3 text-sm text-slate-100"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                aria-label="Back to Assessment Step 2"
-                className="px-4 py-2 text-xs font-medium text-slate-200 bg-slate-800 rounded-lg"
-              >
-                ← Back
-              </button>
-              <button
-                type="button"
-                disabled={isDiscovering}
-                onClick={handleCompleteAssessment}
-                aria-label="Generate AI Career Compatibility Report"
-                className="px-5 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 disabled:opacity-50 rounded-lg flex items-center gap-2"
-              >
-                <RefreshCw
-                  aria-hidden="true"
-                  className={`w-3.5 h-3.5 ${isDiscovering ? 'animate-spin' : ''}`}
+          {step === 3 && (
+            <div className="space-y-5">
+              <div>
+                <label
+                  htmlFor="work-env-input"
+                  className="block text-xs font-medium text-slate-200 mb-2"
+                >
+                  4. Preferred Work Environment
+                </label>
+                <input
+                  id="work-env-input"
+                  type="text"
+                  value={form.preferredWorkEnvironment}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      preferredWorkEnvironment: e.target.value,
+                    })
+                  }
+                  className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none"
                 />
-                <span>
-                  {isDiscovering
-                    ? 'Synthesizing Compatibility Report...'
-                    : 'Generate AI Career Compatibility Report'}
-                </span>
-              </button>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="personal-goal-input"
+                  className="block text-xs font-medium text-slate-200 mb-2"
+                >
+                  5. Primary Personal & Academic Career Goal
+                </label>
+                <textarea
+                  id="personal-goal-input"
+                  rows={2}
+                  value={form.personalGoal}
+                  onChange={(e) =>
+                    setForm({ ...form, personalGoal: e.target.value })
+                  }
+                  className="w-full bg-[#090C12] border border-white/[0.1] focus:border-sky-400 rounded-lg p-3.5 text-sm text-slate-100 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  aria-label="Back to Assessment Step 2"
+                  className="px-4 py-2 text-xs font-medium text-slate-300 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] rounded-lg transition-colors"
+                >
+                  ← Back
+                </button>
+                <button
+                  type="button"
+                  disabled={isDiscovering}
+                  onClick={handleCompleteAssessment}
+                  aria-label="Generate AI Career Compatibility Report"
+                  className="px-5 py-2.5 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 disabled:opacity-50 rounded-lg flex items-center gap-2 transition-colors whitespace-nowrap"
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={`w-3.5 h-3.5 ${isDiscovering ? 'animate-spin' : ''}`}
+                  />
+                  <span>
+                    {isDiscovering
+                      ? 'Synthesizing Compatibility Report...'
+                      : 'Generate AI Career Compatibility Report'}
+                  </span>
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </section>
 
       <CareerRecommendationCards
@@ -419,6 +410,8 @@ export function CareerDiscoveryModule({
         recommendations={recommendations}
         onSelectTargetCareer={onSelectTargetCareer}
       />
+
+      <ProblemSolverBanner section="discovery" />
     </div>
   );
 }

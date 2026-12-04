@@ -245,6 +245,21 @@ export interface AgentMessage {
   };
 }
 
+export interface CareerReadinessSummary {
+  overallReadiness: number;
+  skillReadiness: number;
+  milestoneCompletionRate: number;
+  completedMilestones: number;
+  totalMilestones: number;
+}
+
+export interface OpportunityGroundingResult {
+  source: string;
+  summary: string;
+  groundedLinks: { uri: string; title: string }[];
+  verifiedAt: string;
+}
+
 export interface NexusAppState {
   profile: StudentProfile;
   assessment: AssessmentResponses;
@@ -256,3 +271,4 @@ export interface NexusAppState {
   weeklyActivityHours: { day: string; plannedHours: number; completedHours: number }[];
   decisionHistory: { timestamp: string; action: string; rationale: string }[];
 }
+

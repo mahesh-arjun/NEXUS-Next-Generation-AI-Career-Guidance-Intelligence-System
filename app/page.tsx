@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 import { Menu } from 'lucide-react';
 import { NavigationSection } from '@/lib/nexus-types';
 import { useNexusState } from '@/hooks/use-nexus-state';
-import { NexusSidebar } from '@/components/nexus-sidebar';
+import { NAV_ITEMS, NexusSidebar } from '@/components/nexus-sidebar';
 import { OverviewDashboard } from '@/components/nexus-overview';
 import { CareerDiscoveryModule } from '@/components/nexus-discovery';
 import { RoadmapIntelligenceModule } from '@/components/nexus-roadmap';
@@ -63,11 +63,14 @@ export default function NexusAppPage() {
     handleClearCustomData,
   } = useNexusState();
 
+  const activeNavMeta =
+    NAV_ITEMS.find((item) => item.id === activeSection) || NAV_ITEMS[0];
+
   return (
-    <div className="min-h-screen flex bg-[#080C16] text-slate-100">
+    <div className="min-h-screen flex bg-[#090C12] text-slate-100">
       <a
         href="#nexus-main-workspace"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-cyan-400 focus:text-slate-950 focus:font-semibold focus:rounded-md"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-sky-400 focus:text-slate-950 focus:font-semibold focus:rounded-md"
       >
         Skip to main content
       </a>
@@ -84,27 +87,34 @@ export default function NexusAppPage() {
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 px-4 sm:px-6 border-b border-slate-800/80 bg-[#0B101E] flex items-center justify-between gap-8 shrink-0">
-          <div className="flex items-center gap-3 shrink-0">
+        <header className="h-16 px-4 sm:px-6 lg:px-8 border-b border-white/[0.07] bg-[#090C12]/90 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-8 shrink-0">
+          {/* Zone 1: Contextual Brand & Active Module Breadcrumb */}
+          <div className="flex items-center gap-3 min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="p-2 text-slate-300 hover:text-white lg:hidden"
+              className="p-2 -ml-2 text-slate-400 hover:text-white rounded-md lg:hidden"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
-            <span
-              className="text-base font-bold tracking-tight text-slate-100 whitespace-nowrap shrink-0"
-              style={{ fontFamily: 'var(--font-display), sans-serif' }}
-            >
-              NEXUS OS
-            </span>
+            <div className="flex items-center gap-2 text-sm whitespace-nowrap shrink-0">
+              <span className="font-display font-semibold tracking-tight text-slate-100">
+                NEXUS OS
+              </span>
+              <span className="text-slate-600" aria-hidden="true">
+                /
+              </span>
+              <span className="text-slate-400 font-normal truncate max-w-[160px] sm:max-w-none">
+                {activeNavMeta.label}
+              </span>
+            </div>
           </div>
 
+          {/* Zone 2: Clean Single-Line Text Navigation Links */}
           <nav
             aria-label="Quick Stage Navigation"
-            className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-300"
+            className="hidden md:flex items-center gap-7 text-[13px] font-medium text-slate-400"
           >
             {(
               [
@@ -120,23 +130,30 @@ export default function NexusAppPage() {
                 type="button"
                 aria-current={activeSection === sec ? 'page' : undefined}
                 onClick={() => setActiveSection(sec)}
-                className={`hover:text-slate-100 transition-colors whitespace-nowrap shrink-0 ${
+                className={`relative py-5 transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   activeSection === sec
-                    ? 'text-cyan-300 underline underline-offset-4'
-                    : ''
+                    ? 'text-slate-50'
+                    : 'hover:text-slate-200'
                 }`}
               >
                 {label}
+                {activeSection === sec && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-[2px] bg-sky-400 rounded-full"
+                  />
+                )}
               </button>
             ))}
           </nav>
 
+          {/* Zone 3: Single Primary Action */}
           <div className="flex items-center shrink-0">
             <button
               type="button"
               onClick={() => setActiveSection('agent')}
               aria-label="Open NEXUS AI Career Agent"
-              className="px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0"
             >
               Ask NEXUS Agent
             </button>
@@ -145,13 +162,13 @@ export default function NexusAppPage() {
 
         <main
           id="nexus-main-workspace"
-          className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-4"
+          className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-10 lg:py-8 max-w-[1320px] w-full mx-auto space-y-6"
         >
           {isOffline && (
             <div
               role="status"
               aria-live="polite"
-              className="p-3.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200"
+              className="px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200"
             >
               Offline Mode Active: Your profile, roadmap, and local career intelligence remain available and saved in browser memory.
             </div>
@@ -160,14 +177,14 @@ export default function NexusAppPage() {
           {errorBanner && (
             <div
               role="alert"
-              className="p-3.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 flex items-center justify-between"
+              className="px-4 py-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200 flex items-center justify-between"
             >
               <span>{errorBanner}</span>
               <button
                 type="button"
                 onClick={() => setErrorBanner(null)}
                 aria-label="Dismiss error alert"
-                className="underline ml-4"
+                className="underline ml-4 whitespace-nowrap"
               >
                 Dismiss
               </button>

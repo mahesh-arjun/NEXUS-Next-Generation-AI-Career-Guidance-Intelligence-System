@@ -10,6 +10,7 @@ import {
   AgentMessage,
   AssessmentResponses,
   CareerRecommendation,
+  OpportunityGroundingResult,
   ProjectSpecification,
   RoadmapMilestone,
   StudentProfile,
@@ -282,14 +283,7 @@ export async function requestOpportunityGrounding(
   fetcher?: FetchFunction,
   timeoutMs?: number,
   signal?: AbortSignal
-): Promise<
-  NexusServiceResult<{
-    source: string;
-    summary: string;
-    groundedLinks: { uri: string; title: string }[];
-    verifiedAt: string;
-  }>
-> {
+): Promise<NexusServiceResult<OpportunityGroundingResult>> {
   return postToNexusApi(
     {
       action: 'ground_opportunities',

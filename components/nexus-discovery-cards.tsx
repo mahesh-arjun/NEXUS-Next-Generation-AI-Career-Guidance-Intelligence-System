@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { CareerRecommendation, StudentProfile } from '@/lib/nexus-types';
+import { AccessibleProgressBar } from './nexus-problem-banner';
 
 export interface CareerRecommendationCardsProps {
   profile: StudentProfile;
@@ -28,16 +29,13 @@ export function CareerRecommendationCards({
 }: CareerRecommendationCardsProps) {
   return (
     <section aria-label="Recommended Career Pathways" className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2
-          className="text-lg font-semibold text-slate-100"
-          style={{ fontFamily: 'var(--font-display), sans-serif' }}
-        >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-slate-50">
           Recommended Career Pathways & Compatibility Breakdown
         </h2>
-        <span className="text-xs text-slate-300">
+        <span className="text-xs text-slate-400">
           Active Primary Target:{' '}
-          <strong className="text-cyan-300">
+          <strong className="text-sky-400 font-medium">
             {profile.primaryTargetCareer}
           </strong>
         </span>
@@ -50,83 +48,83 @@ export function CareerRecommendationCards({
             <article
               key={rec.id}
               aria-label={`${rec.careerName} recommendation`}
-              className={`p-5 rounded-xl bg-[#0F1626] border flex flex-col justify-between space-y-4 ${
-                isSelected ? 'border-cyan-400/70' : 'border-slate-800/90'
+              className={`p-6 rounded-xl bg-[#10141E] border flex flex-col justify-between space-y-5 transition-colors ${
+                isSelected ? 'border-sky-400/60' : 'border-white/[0.08]'
               }`}
             >
-              <div className="space-y-3">
-                <div>
-                  <span className="text-[11px] font-mono text-cyan-300">
-                    Compatibility Indicator: {rec.fitScoreEstimate}% (Estimate)
-                  </span>
-                  <h3
-                    className="text-lg font-bold text-slate-100 mt-0.5"
-                    style={{ fontFamily: 'var(--font-display), sans-serif' }}
-                  >
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">
+                      Compatibility Indicator (Estimate)
+                    </span>
+                    <span className="font-mono tabular-nums font-semibold text-sky-400">
+                      {rec.fitScoreEstimate}%
+                    </span>
+                  </div>
+                  <AccessibleProgressBar
+                    label={`${rec.careerName} compatibility estimate ${rec.fitScoreEstimate}%`}
+                    value={rec.fitScoreEstimate}
+                    colorClass={isSelected ? 'bg-sky-400' : 'bg-slate-400'}
+                  />
+                  <h3 className="text-lg font-bold text-slate-50 pt-1">
                     {rec.careerName}
                   </h3>
                 </div>
 
-                <div className="space-y-2 text-xs">
-                  <div className="p-3 rounded-lg bg-[#080C16] border border-slate-800/80">
-                    <span className="font-semibold text-emerald-300 block mb-1">
-                      Why Suitable for Your Profile:
+                <div className="divide-y divide-white/[0.06] text-xs">
+                  <div className="pb-3 space-y-1">
+                    <span className="font-semibold text-emerald-400 block">
+                      Why Suitable for Your Profile
                     </span>
-                    <p className="text-slate-200 leading-relaxed">
+                    <p className="text-slate-300 leading-relaxed">
                       {rec.suitabilityExplanation}
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-lg bg-[#080C16] border border-slate-800/80">
-                    <span className="font-semibold text-amber-300 block mb-1">
-                      Caution & Trade-offs:
+                  <div className="py-3 space-y-1">
+                    <span className="font-semibold text-amber-300 block">
+                      Caution & Trade-offs
                     </span>
-                    <p className="text-slate-200 leading-relaxed">
+                    <p className="text-slate-300 leading-relaxed">
                       {rec.unsuitabilityOrCautionNotes}
                     </p>
                   </div>
-                </div>
 
-                <div className="space-y-1.5 text-xs">
-                  <span className="font-semibold text-slate-200 block">
-                    Core Required Skills:
-                  </span>
-                  <div className="text-slate-300">
-                    {rec.requiredSkills
-                      .map((s) => `${s.name} (${s.requiredLevel}%)`)
-                      .join(' · ')}
+                  <div className="py-3 space-y-1">
+                    <span className="font-medium text-slate-200 block">
+                      Core Required Skills
+                    </span>
+                    <p className="text-slate-400 leading-relaxed">
+                      {rec.requiredSkills
+                        .map((s) => `${s.name} (${s.requiredLevel}%)`)
+                        .join(' · ')}
+                    </p>
+                  </div>
+
+                  <div className="py-3 space-y-1">
+                    <span className="font-medium text-slate-200 block">
+                      Suggested First Project
+                    </span>
+                    <p className="text-sky-300 leading-relaxed">
+                      {rec.suggestedFirstProject}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 space-y-1.5">
+                    <span className="font-medium text-slate-200 block">
+                      Next 3 Immediate Actions
+                    </span>
+                    <ol className="list-decimal list-inside space-y-1 text-slate-400">
+                      {rec.nextThreeActions.map((act) => (
+                        <li key={act}>{act}</li>
+                      ))}
+                    </ol>
                   </div>
                 </div>
 
-                <div className="space-y-1 text-xs">
-                  <span className="font-semibold text-slate-200 block">
-                    Entry-Level Opportunities:
-                  </span>
-                  <p className="text-slate-300">
-                    {rec.entryLevelOpportunities.join(' · ')}
-                  </p>
-                </div>
-
-                <div className="space-y-1 text-xs">
-                  <span className="font-semibold text-slate-200 block">
-                    Suggested First Project:
-                  </span>
-                  <p className="text-cyan-300">{rec.suggestedFirstProject}</p>
-                </div>
-
-                <div className="space-y-1 text-xs">
-                  <span className="font-semibold text-slate-200 block">
-                    Next 3 Immediate Actions:
-                  </span>
-                  <ol className="list-decimal list-inside space-y-1 text-slate-300">
-                    {rec.nextThreeActions.map((act) => (
-                      <li key={act}>{act}</li>
-                    ))}
-                  </ol>
-                </div>
-
-                <div className="text-[11px] text-slate-300 pt-1">
-                  Alternative Pathways: {rec.alternativePathways.join(' · ')}
+                <div className="text-[11px] text-slate-400 pt-2 border-t border-white/[0.06]">
+                  Entry Routes: {rec.entryLevelOpportunities.join(' · ')}
                 </div>
               </div>
 
@@ -138,15 +136,15 @@ export function CareerRecommendationCards({
                     ? `${rec.careerName} is your active target career`
                     : `Set ${rec.careerName} as target career and recalculate roadmap`
                 }
-                className={`w-full py-2.5 px-4 rounded-lg text-xs font-semibold transition-colors ${
+                className={`w-full py-2.5 px-4 rounded-lg text-xs font-semibold transition-colors duration-150 ${
                   isSelected
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
+                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                    : 'bg-sky-400 text-slate-950 hover:bg-sky-300'
                 }`}
               >
                 {isSelected
                   ? '✓ Active Target Career (Roadmap Synced)'
-                  : `Set ${rec.careerName} as Target & Recalculate Roadmap`}
+                  : `Set ${rec.careerName} as Target`}
               </button>
             </article>
           );

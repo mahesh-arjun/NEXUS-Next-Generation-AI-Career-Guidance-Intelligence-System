@@ -46,20 +46,21 @@ export class NexusErrorBoundary extends React.Component<
         <section
           role="alert"
           aria-label="Workspace Recovery Notice"
-          className="p-6 rounded-xl bg-[#0F1626] border border-rose-500/40 space-y-3 text-xs"
+          className="p-6 rounded-xl bg-[#10141E] border border-rose-500/35 space-y-3 text-xs"
         >
-          <div className="flex items-center gap-2 text-rose-300 font-semibold">
+          <div className="flex items-center gap-2 text-rose-400 font-semibold">
             <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>NEXUS Workspace Self-Healing Recovery</span>
           </div>
-          <p className="text-slate-200">
-            An unexpected rendering issue occurred while displaying this module. Your stored student profile and roadmap remain protected.
+          <p className="text-slate-300 leading-relaxed">
+            An unexpected rendering issue occurred while displaying this module.
+            Your stored student profile and roadmap remain protected.
           </p>
           <button
             type="button"
             onClick={this.handleRecover}
             aria-label="Recover and reload workspace module"
-            className="px-4 py-2 rounded-lg font-semibold bg-cyan-400 text-slate-950 hover:bg-cyan-300 inline-flex items-center gap-1.5"
+            className="px-4 py-2 rounded-lg font-semibold bg-sky-400 text-slate-950 hover:bg-sky-300 inline-flex items-center gap-1.5 transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Recover Workspace View</span>

@@ -15,6 +15,7 @@ import {
 } from '@/lib/nexus-engine';
 import { validateAndParseImportedState } from '@/lib/nexus-security';
 import {
+  NexusServiceResult,
   requestAgentChat,
   requestCareerDiscovery,
   requestOpportunityGrounding,
@@ -24,9 +25,22 @@ import {
 import {
   AssessmentResponses,
   NexusAppState,
+  OpportunityGroundingResult,
   RoadmapMilestone,
   StudentProfile,
 } from '@/lib/nexus-types';
+import { getCurrentIsoDate } from '@/lib/utils';
+
+/**
+ * Helper to prepend a dated decision audit entry to state history.
+ */
+function withAuditEntry(
+  history: NexusAppState['decisionHistory'],
+  action: string,
+  rationale: string
+): NexusAppState['decisionHistory'] {
+  return [{ timestamp: getCurrentIsoDate(), action, rationale }, ...history];
+}
 
 /**
  * Pure state transition: cycles a roadmap milestone status (Not Started -> In Progress -> Completed -> Not Started).
@@ -49,17 +63,15 @@ export function applyMilestoneToggle(
           : 'In Progress';
     return { ...m, status: nextStatus };
   });
+
   return {
     ...prev,
     roadmap: nextRoadmap,
-    decisionHistory: [
-      {
-        timestamp: new Date().toISOString().split('T')[0],
-        action: `Updated Milestone Status (${milestoneId})`,
-        rationale: 'Milestone progress toggled by student.',
-      },
-      ...prev.decisionHistory,
-    ],
+    decisionHistory: withAuditEntry(
+      prev.decisionHistory,
+      `Updated Milestone Status (${milestoneId})`,
+      'Milestone progress toggled by student.'
+    ),
   };
 }
 
@@ -79,14 +91,11 @@ export function applyMilestoneStatusUpdate(
   return {
     ...prev,
     roadmap: prev.roadmap.map((m) => (m.id === id ? { ...m, status } : m)),
-    decisionHistory: [
-      {
-        timestamp: new Date().toISOString().split('T')[0],
-        action: `Milestone Set to ${status}`,
-        rationale: `Updated milestone ${id} status in Roadmap timeline.`,
-      },
-      ...prev.decisionHistory,
-    ],
+    decisionHistory: withAuditEntry(
+      prev.decisionHistory,
+      `Milestone Set to ${status}`,
+      `Updated milestone ${id} status in Roadmap timeline.`
+    ),
   };
 }
 
@@ -106,6 +115,7 @@ export function applyTargetCareerSwitch(
     careerName,
     prev.profile.dailyStudyHours
   );
+
   return {
     ...prev,
     profile: {
@@ -114,15 +124,11 @@ export function applyTargetCareerSwitch(
       lastUpdated: new Date().toISOString(),
     },
     roadmap: updatedRoadmap,
-    decisionHistory: [
-      {
-        timestamp: new Date().toISOString().split('T')[0],
-        action: `Target Career Switched to ${careerName}`,
-        rationale:
-          'Recalculated roadmap milestones while preserving previously completed milestones.',
-      },
-      ...prev.decisionHistory,
-    ],
+    decisionHistory: withAuditEntry(
+      prev.decisionHistory,
+      `Target Career Switched to ${careerName}`,
+      'Recalculated roadmap milestones while preserving previously completed milestones.'
+    ),
   };
 }
 
@@ -137,8 +143,9 @@ export function applyAgentProposalApproval(
   prev: NexusAppState,
   msgId: string
 ): NexusAppState {
-  const targetMsg = prev.chatHistory.find((m) => m.id === msgId);
-  const proposal = targetMsg?.pendingProfileProposal;
+  const proposal = prev.chatHistory.find(
+    (m) => m.id === msgId
+  )?.pendingProfileProposal;
   if (!proposal || proposal.applied) return prev;
 
   const updatedProfile = { ...prev.profile };
@@ -179,14 +186,11 @@ export function applyAgentProposalApproval(
           }
         : m
     ),
-    decisionHistory: [
-      {
-        timestamp: new Date().toISOString().split('T')[0],
-        action: `Approved AI Proposal: ${proposal.description}`,
-        rationale: `Updated ${proposal.field} to ${proposal.newValue}`,
-      },
-      ...prev.decisionHistory,
-    ],
+    decisionHistory: withAuditEntry(
+      prev.decisionHistory,
+      `Approved AI Proposal: ${proposal.description}`,
+      `Updated ${proposal.field} to ${proposal.newValue}`
+    ),
   };
 }
 
@@ -202,26 +206,41 @@ export function useNexusState() {
   const [isBusy, setIsBusy] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [groundingResult, setGroundingResult] = useState<{
-    source: string;
-    summary: string;
-    groundedLinks: { uri: string; title: string }[];
-    verifiedAt: string;
-  } | null>(null);
+  const [groundingResult, setGroundingResult] =
+    useState<OpportunityGroundingResult | null>(null);
 
   const activeAbortController = useRef<AbortController | null>(null);
 
   /**
-   * Cancels any in-flight API request and creates a fresh AbortController.
+   * Executes an async NEXUS service request with automatic cancellation of any
+   * stale in-flight operation, unified busy state, and error banner reporting.
    */
-  const createRequestSignal = (): AbortSignal => {
-    if (activeAbortController.current) {
-      activeAbortController.current.abort();
-    }
-    const controller = new AbortController();
-    activeAbortController.current = controller;
-    return controller.signal;
-  };
+  const runTrackedRequest = useCallback(
+    async <T,>(
+      requestFn: (signal: AbortSignal) => Promise<NexusServiceResult<T>>,
+      onSuccess: (data: T, source?: string) => void
+    ): Promise<void> => {
+      if (activeAbortController.current) {
+        activeAbortController.current.abort();
+      }
+      const controller = new AbortController();
+      activeAbortController.current = controller;
+
+      setIsBusy(true);
+      setErrorBanner(null);
+
+      const res = await requestFn(controller.signal);
+      if (res.cancelled) return;
+
+      if (res.ok && res.data !== undefined) {
+        onSuccess(res.data, res.source);
+      } else if (res.error) {
+        setErrorBanner(res.error);
+      }
+      setIsBusy(false);
+    },
+    []
+  );
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -252,9 +271,7 @@ export function useNexusState() {
     }
 
     return () => {
-      if (activeAbortController.current) {
-        activeAbortController.current.abort();
-      }
+      activeAbortController.current?.abort();
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleOnline);
         window.removeEventListener('offline', handleOffline);
@@ -265,12 +282,9 @@ export function useNexusState() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      window.localStorage.setItem(
-        APP_CONFIG.STORAGE_KEY,
-        JSON.stringify(state)
-      );
+      window.localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Ignore quota errors
+      // Ignore browser storage quota errors
     }
   }, [state, hydrated]);
 
@@ -294,14 +308,11 @@ export function useNexusState() {
     setState((prev) => ({
       ...prev,
       roadmap: [...prev.roadmap, ms],
-      decisionHistory: [
-        {
-          timestamp: new Date().toISOString().split('T')[0],
-          action: `Added Custom Milestone: ${ms.title}`,
-          rationale: ms.measurableOutcome,
-        },
-        ...prev.decisionHistory,
-      ],
+      decisionHistory: withAuditEntry(
+        prev.decisionHistory,
+        `Added Custom Milestone: ${ms.title}`,
+        ms.measurableOutcome
+      ),
     }));
   }, []);
 
@@ -313,59 +324,47 @@ export function useNexusState() {
     setState((prev) => ({ ...prev, assessment: updated }));
   }, []);
 
-  const handleRunDiscovery = async (updated: AssessmentResponses) => {
-    const signal = createRequestSignal();
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestCareerDiscovery(
-      state.profile,
-      updated,
-      undefined,
-      undefined,
-      signal
-    );
-    if (res.cancelled) return;
-    if (res.ok && res.data?.recommendations) {
-      const recs = res.data.recommendations;
-      setState((prev) => ({
-        ...prev,
-        assessment: updated,
-        careerRecommendations: recs,
-        decisionHistory: [
-          {
-            timestamp: new Date().toISOString().split('T')[0],
-            action: 'Completed Multi-Step Career Discovery Assessment',
-            rationale: `Generated ${recs.length} tailored pathways (${res.source}).`,
-          },
-          ...prev.decisionHistory,
-        ],
-      }));
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
+  const handleRunDiscovery = useCallback(
+    (updated: AssessmentResponses) =>
+      runTrackedRequest(
+        (signal) =>
+          requestCareerDiscovery(state.profile, updated, undefined, undefined, signal),
+        (data, source) => {
+          if (!data.recommendations) return;
+          setState((prev) => ({
+            ...prev,
+            assessment: updated,
+            careerRecommendations: data.recommendations,
+            decisionHistory: withAuditEntry(
+              prev.decisionHistory,
+              'Completed Multi-Step Career Discovery Assessment',
+              `Generated ${data.recommendations.length} tailored pathways (${source}).`
+            ),
+          }));
+        }
+      ),
+    [runTrackedRequest, state.profile]
+  );
 
-  const handleRecalculateRoadmapAI = async () => {
-    const signal = createRequestSignal();
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestRoadmapRecalculation(
-      state.profile,
-      state.roadmap,
-      undefined,
-      undefined,
-      signal
-    );
-    if (res.cancelled) return;
-    if (res.ok && res.data?.roadmap) {
-      const nextRoadmap = res.data.roadmap;
-      setState((prev) => ({ ...prev, roadmap: nextRoadmap }));
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
+  const handleRecalculateRoadmapAI = useCallback(
+    () =>
+      runTrackedRequest(
+        (signal) =>
+          requestRoadmapRecalculation(
+            state.profile,
+            state.roadmap,
+            undefined,
+            undefined,
+            signal
+          ),
+        (data) => {
+          if (data.roadmap) {
+            setState((prev) => ({ ...prev, roadmap: data.roadmap }));
+          }
+        }
+      ),
+    [runTrackedRequest, state.profile, state.roadmap]
+  );
 
   const handleUpdateSkillProficiency = useCallback(
     (skillId: string, newLevel: number) => {
@@ -382,41 +381,33 @@ export function useNexusState() {
     []
   );
 
-  const handleGenerateProject = async (
-    difficulty: 'Beginner' | 'Intermediate' | 'Advanced',
-    focusSkill: string
-  ) => {
-    const signal = createRequestSignal();
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestProjectGeneration(
-      state.profile,
-      difficulty,
-      focusSkill,
-      undefined,
-      undefined,
-      signal
-    );
-    if (res.cancelled) return;
-    if (res.ok && res.data?.project) {
-      const newProj = res.data.project;
-      setState((prev) => ({
-        ...prev,
-        projects: [newProj, ...prev.projects],
-        decisionHistory: [
-          {
-            timestamp: new Date().toISOString().split('T')[0],
-            action: `Generated Project Spec: ${newProj.title}`,
-            rationale: `${difficulty} project targeting ${focusSkill}`,
-          },
-          ...prev.decisionHistory,
-        ],
-      }));
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
+  const handleGenerateProject = useCallback(
+    (difficulty: 'Beginner' | 'Intermediate' | 'Advanced', focusSkill: string) =>
+      runTrackedRequest(
+        (signal) =>
+          requestProjectGeneration(
+            state.profile,
+            difficulty,
+            focusSkill,
+            undefined,
+            undefined,
+            signal
+          ),
+        (data) => {
+          if (!data.project) return;
+          setState((prev) => ({
+            ...prev,
+            projects: [data.project, ...prev.projects],
+            decisionHistory: withAuditEntry(
+              prev.decisionHistory,
+              `Generated Project Spec: ${data.project.title}`,
+              `${difficulty} project targeting ${focusSkill}`
+            ),
+          }));
+        }
+      ),
+    [runTrackedRequest, state.profile]
+  );
 
   const handleToggleProjectStep = useCallback(
     (projectId: string, stepIndex: number) => {
@@ -453,25 +444,21 @@ export function useNexusState() {
     }));
   }, []);
 
-  const handleRunLiveGrounding = async (query: string) => {
-    const signal = createRequestSignal();
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestOpportunityGrounding(
-      state.profile,
-      query,
-      undefined,
-      undefined,
-      signal
-    );
-    if (res.cancelled) return;
-    if (res.ok && res.data) {
-      setGroundingResult(res.data);
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
+  const handleRunLiveGrounding = useCallback(
+    (query: string) =>
+      runTrackedRequest(
+        (signal) =>
+          requestOpportunityGrounding(
+            state.profile,
+            query,
+            undefined,
+            undefined,
+            signal
+          ),
+        (data) => setGroundingResult(data)
+      ),
+    [runTrackedRequest, state.profile]
+  );
 
   const handleLogDailyStudy = useCallback(
     (day: string, completedHours: number) => {
@@ -485,68 +472,61 @@ export function useNexusState() {
     []
   );
 
-  const handleSendAgentMessage = async (msgText: string) => {
-    const signal = createRequestSignal();
-    const studentMsg = {
-      id: `msg-user-${Date.now()}`,
-      role: 'student' as const,
-      timestamp: new Date().toISOString(),
-      content: msgText,
-    };
-
-    setState((prev) => ({
-      ...prev,
-      chatHistory: [...prev.chatHistory, studentMsg],
-    }));
-
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestAgentChat(
-      msgText,
-      state.profile,
-      state.roadmap,
-      undefined,
-      undefined,
-      signal
-    );
-    if (res.cancelled) return;
-    if (res.ok && res.data?.reply) {
-      const reply = res.data.reply;
+  const handleSendAgentMessage = useCallback(
+    async (msgText: string) => {
+      const studentMsg = {
+        id: `msg-user-${Date.now()}`,
+        role: 'student' as const,
+        timestamp: new Date().toISOString(),
+        content: msgText,
+      };
       setState((prev) => ({
         ...prev,
-        chatHistory: [...prev.chatHistory, reply],
+        chatHistory: [...prev.chatHistory, studentMsg],
       }));
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
+
+      await runTrackedRequest(
+        (signal) =>
+          requestAgentChat(
+            msgText,
+            state.profile,
+            state.roadmap,
+            undefined,
+            undefined,
+            signal
+          ),
+        (data) => {
+          if (data.reply) {
+            setState((prev) => ({
+              ...prev,
+              chatHistory: [...prev.chatHistory, data.reply],
+            }));
+          }
+        }
+      );
+    },
+    [runTrackedRequest, state.profile, state.roadmap]
+  );
 
   const handleAcceptAgentProposal = useCallback((msgId: string) => {
     setState((prev) => applyAgentProposalApproval(prev, msgId));
   }, []);
 
   const handleUpdateProfile = useCallback((updated: StudentProfile) => {
-    setState((prev) => {
-      const recalc = recalculateRoadmapForCareer(
+    setState((prev) => ({
+      ...prev,
+      profile: updated,
+      roadmap: recalculateRoadmapForCareer(
         prev.roadmap,
         updated.primaryTargetCareer,
         updated.dailyStudyHours
-      );
-      return {
-        ...prev,
-        profile: updated,
-        roadmap: recalc,
-        decisionHistory: [
-          {
-            timestamp: new Date().toISOString().split('T')[0],
-            action: `Updated Student Profile (${updated.name})`,
-            rationale: `Target: ${updated.primaryTargetCareer}, Study Pace: ${updated.dailyStudyHours}h/day`,
-          },
-          ...prev.decisionHistory,
-        ],
-      };
-    });
+      ),
+      decisionHistory: withAuditEntry(
+        prev.decisionHistory,
+        `Updated Student Profile (${updated.name})`,
+        `Target: ${updated.primaryTargetCareer}, Study Pace: ${updated.dailyStudyHours}h/day`
+      ),
+    }));
   }, []);
 
   const handleImportStateJSON = useCallback(
@@ -606,4 +586,3 @@ export function useNexusState() {
     handleClearCustomData,
   };
 }
-

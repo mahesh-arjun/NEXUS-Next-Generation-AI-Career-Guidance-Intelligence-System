@@ -7,6 +7,7 @@
 import { ENGINE_CONSTANTS } from './nexus-config';
 import {
   AssessmentResponses,
+  CareerReadinessSummary,
   CareerRecommendation,
   NexusAppState,
   OpportunityRecord,
@@ -31,13 +32,7 @@ import {
 export function calculateCareerReadiness(
   profile: StudentProfile,
   roadmap: RoadmapMilestone[]
-): {
-  overallReadiness: number;
-  skillReadiness: number;
-  milestoneCompletionRate: number;
-  completedMilestones: number;
-  totalMilestones: number;
-} {
+): CareerReadinessSummary {
   const skills = profile.skills || [];
   let totalTarget = 0;
   let totalCurrentCapped = 0;
@@ -135,9 +130,15 @@ export function generateStudySchedule(
   const secondGap = skillGaps[1]?.skillName || 'Data Structures & Problem Solving';
   const thirdGap = skillGaps[2]?.skillName || 'Applied Systems Project';
 
-  const coreConceptHours = Number((dailyHours * 0.45).toFixed(1));
-  const practiceHours = Number((dailyHours * 0.35).toFixed(1));
-  const revisionHours = Number(Math.max(0.2, dailyHours - coreConceptHours - practiceHours).toFixed(1));
+  const coreConceptHours = Number(
+    (dailyHours * ENGINE_CONSTANTS.DAILY_CONCEPT_ALLOCATION).toFixed(1)
+  );
+  const practiceHours = Number(
+    (dailyHours * ENGINE_CONSTANTS.DAILY_PRACTICE_ALLOCATION).toFixed(1)
+  );
+  const revisionHours = Number(
+    Math.max(0.2, dailyHours - coreConceptHours - practiceHours).toFixed(1)
+  );
 
   const dailyBlocks: StudyPlanBlock[] = [
     {
@@ -163,7 +164,9 @@ export function generateStudySchedule(
     },
   ];
 
-  const weeklyHours = Number((dailyHours * 7).toFixed(1));
+  const weeklyHours = Number(
+    (dailyHours * ENGINE_CONSTANTS.DAYS_PER_WEEK).toFixed(1)
+  );
   const weeklyBlocks: StudyPlanBlock[] = [
     {
       dayOrWeek: 'Week 1-2 Sprint',

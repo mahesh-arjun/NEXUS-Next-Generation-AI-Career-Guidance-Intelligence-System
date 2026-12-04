@@ -47,40 +47,35 @@ export function CareerSimulatorModule({
   );
 
   return (
-    <div className="space-y-6">
-      <ProblemSolverBanner section="simulator" />
-
+    <div className="space-y-7">
       {/* Interactive What-If Parameter Controls */}
       <section
         aria-label="What-If Simulation Constraints"
-        className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90 space-y-4"
+        className="rounded-xl bg-[#10141E] border border-white/[0.08] overflow-hidden"
       >
-        <div>
-          <div className="text-xs text-cyan-300 font-medium">
+        <div className="p-6 border-b border-white/[0.07]">
+          <div className="text-xs text-sky-400 font-medium">
             Career What-If Decision Simulator · All Time & INR Cost Outputs Are
             Explicit Estimates
           </div>
-          <h2
-            className="text-xl font-bold text-slate-100 mt-1"
-            style={{ fontFamily: 'var(--font-display), sans-serif' }}
-          >
+          <h2 className="text-xl font-bold text-slate-50 mt-1">
             Multi-Pathway Trade-Off & Constraint Simulation
           </h2>
-          <p className="text-xs text-slate-300 mt-0.5 max-w-3xl">
-            Modify your daily study time, monthly hardware/course budget in INR,
-            and target preparation timeline to compare how each pathway scales
-            for a {profile.branch} student.
+          <p className="text-xs text-slate-400 mt-1 max-w-3xl leading-relaxed">
+            Adjust daily study time, monthly hardware/course budget in INR, and
+            preparation horizon to compare how each pathway scales for a{' '}
+            {profile.branch} student.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-          <div className="p-4 rounded-lg bg-[#080C16] border border-slate-800">
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07]">
+          <div className="p-6 space-y-3">
             <label
               htmlFor="sim-hours-slider"
               className="flex items-center justify-between text-xs font-medium text-slate-200"
             >
               <span>Available Daily Study Hours</span>
-              <span className="font-mono tabular-nums text-cyan-300">
+              <span className="font-mono tabular-nums text-sky-400">
                 {simHours}h/day ({simHours * 7}h/wk)
               </span>
             </label>
@@ -92,11 +87,11 @@ export function CareerSimulatorModule({
               step={0.5}
               value={simHours}
               onChange={(e) => setSimHours(Number(e.target.value))}
-              className="mt-2.5 w-full accent-cyan-400"
+              className="w-full"
             />
           </div>
 
-          <div className="p-4 rounded-lg bg-[#080C16] border border-slate-800">
+          <div className="p-6 space-y-3">
             <label
               htmlFor="sim-budget-slider"
               className="flex items-center justify-between text-xs font-medium text-slate-200"
@@ -114,17 +109,17 @@ export function CareerSimulatorModule({
               step={250}
               value={simBudget}
               onChange={(e) => setSimBudget(Number(e.target.value))}
-              className="mt-2.5 w-full accent-cyan-400"
+              className="w-full"
             />
           </div>
 
-          <div className="p-4 rounded-lg bg-[#080C16] border border-slate-800">
+          <div className="p-6 space-y-3">
             <label
               htmlFor="sim-months-slider"
               className="flex items-center justify-between text-xs font-medium text-slate-200"
             >
               <span>Target Preparation Horizon</span>
-              <span className="font-mono tabular-nums text-emerald-300">
+              <span className="font-mono tabular-nums text-emerald-400">
                 {simMonths} Months
               </span>
             </label>
@@ -136,7 +131,7 @@ export function CareerSimulatorModule({
               step={1}
               value={simMonths}
               onChange={(e) => setSimMonths(Number(e.target.value))}
-              className="mt-2.5 w-full accent-cyan-400"
+              className="w-full"
             />
           </div>
         </div>
@@ -150,110 +145,107 @@ export function CareerSimulatorModule({
             <article
               key={path.id}
               aria-label={`Simulated Pathway: ${path.name}`}
-              className={`p-5 rounded-xl bg-[#0F1626] border flex flex-col justify-between space-y-4 ${
-                isCurrent ? 'border-cyan-400/70' : 'border-slate-800/90'
+              className={`p-6 rounded-xl bg-[#10141E] border flex flex-col justify-between space-y-5 transition-colors ${
+                isCurrent ? 'border-sky-400/60' : 'border-white/[0.08]'
               }`}
             >
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
-                  <span className="text-[11px] font-mono text-cyan-300">
+                  <span className="text-[11px] font-mono text-sky-400">
                     {path.name}
                   </span>
-                  <h3
-                    className="text-lg font-bold text-slate-100 mt-0.5"
-                    style={{ fontFamily: 'var(--font-display), sans-serif' }}
-                  >
+                  <h3 className="text-lg font-bold text-slate-50 mt-0.5">
                     {path.targetRole}
                   </h3>
-                  <p className="text-xs text-slate-300 font-mono mt-1">
+                  <p className="text-xs text-slate-400 font-mono mt-1">
                     {path.routeSummary}
                   </p>
                 </div>
 
-                {/* Dynamic Telemetry Box */}
-                <div className="p-3.5 rounded-lg bg-[#080C16] border border-slate-800 space-y-2 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-slate-300">
-                      Est. Preparation Duration:
+                {/* Hairline Key-Value Simulation Metrics */}
+                <div className="divide-y divide-white/[0.06] border-y border-white/[0.07] text-xs">
+                  <div className="py-2.5 flex justify-between gap-2">
+                    <span className="text-slate-400">
+                      Est. Preparation Duration
                     </span>
-                    <span className="font-mono tabular-nums font-bold text-cyan-300">
+                    <span className="font-mono tabular-nums font-semibold text-sky-400">
                       ~{path.estimatedWeeksToReadiness} wks (
                       {path.estimatedMonthsToReadiness} mos)
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-300">
-                      Est. Hardware/Kit Cost:
+                  <div className="py-2.5 flex justify-between gap-2">
+                    <span className="text-slate-400">
+                      Est. Hardware/Kit Cost
                     </span>
                     <span className="font-mono tabular-nums text-slate-100">
                       ~₹{path.baseCostINR.toLocaleString('en-IN')}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-300">
-                      Timeline Feasibility:
-                    </span>
+                  <div className="py-2.5 flex justify-between gap-2">
+                    <span className="text-slate-400">Timeline Feasibility</span>
                     <span
-                      className={`font-mono ${
+                      className={`font-mono font-medium ${
                         path.timelineFeasibility === 'On Track'
-                          ? 'text-emerald-300'
+                          ? 'text-emerald-400'
                           : path.timelineFeasibility === 'Tight Schedule'
                             ? 'text-amber-300'
-                            : 'text-rose-300'
+                            : 'text-rose-400'
                       }`}
                     >
                       {path.timelineFeasibility}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-300">Budget Feasibility:</span>
-                    <span className="font-mono text-slate-100">
+                  <div className="py-2.5 flex justify-between gap-2">
+                    <span className="text-slate-400">Budget Feasibility</span>
+                    <span className="font-mono text-slate-200">
                       {path.budgetFeasibility}
                     </span>
                   </div>
                 </div>
 
-                <div className="space-y-1 text-xs">
-                  <strong className="text-slate-100 block">
-                    Prerequisite Skills:
-                  </strong>
-                  <p className="text-slate-300">
-                    {path.prerequisiteSkills.join(' · ')}
-                  </p>
-                </div>
+                <div className="space-y-3 text-xs leading-relaxed">
+                  <div>
+                    <strong className="text-slate-200 font-medium block mb-0.5">
+                      Prerequisite Skills
+                    </strong>
+                    <p className="text-slate-400">
+                      {path.prerequisiteSkills.join(' · ')}
+                    </p>
+                  </div>
 
-                <div className="space-y-1 text-xs">
-                  <strong className="text-slate-100 block">
-                    Academic Requirements:
-                  </strong>
-                  <p className="text-slate-300">{path.academicRequirements}</p>
-                </div>
+                  <div>
+                    <strong className="text-slate-200 font-medium block mb-0.5">
+                      Academic Requirements
+                    </strong>
+                    <p className="text-slate-400">{path.academicRequirements}</p>
+                  </div>
 
-                <div className="space-y-1 text-xs">
-                  <strong className="text-slate-100 block">
-                    Project & Entry Routes:
-                  </strong>
-                  <p className="text-slate-300">
-                    {path.entryRoutes.join(' · ')}
-                  </p>
-                </div>
+                  <div>
+                    <strong className="text-slate-200 font-medium block mb-0.5">
+                      Project & Entry Routes
+                    </strong>
+                    <p className="text-slate-400">
+                      {path.entryRoutes.join(' · ')}
+                    </p>
+                  </div>
 
-                <div className="space-y-1 text-xs">
-                  <strong className="text-amber-300 block">
-                    Key Risks & Uncertainty:
-                  </strong>
-                  <ul className="text-slate-300 space-y-1">
-                    {path.risks.map((r) => (
-                      <li key={r}>• {r}</li>
-                    ))}
-                  </ul>
-                </div>
+                  <div>
+                    <strong className="text-amber-300 font-medium block mb-1">
+                      Key Risks & Uncertainty
+                    </strong>
+                    <ul className="text-slate-400 space-y-1">
+                      {path.risks.map((r) => (
+                        <li key={r}>– {r}</li>
+                      ))}
+                    </ul>
+                  </div>
 
-                <div className="text-[11px] text-slate-300">
-                  <strong className="text-slate-200">
-                    Alternative Routes:
-                  </strong>{' '}
-                  {path.alternativeRoutes.join(' · ')}
+                  <div className="text-[11px] text-slate-400 pt-2 border-t border-white/[0.06]">
+                    <strong className="text-slate-300 font-medium">
+                      Alternative Routes:
+                    </strong>{' '}
+                    {path.alternativeRoutes.join(' · ')}
+                  </div>
                 </div>
               </div>
 
@@ -265,10 +257,10 @@ export function CareerSimulatorModule({
                     ? `${path.targetRole} is your currently active pathway`
                     : `Adopt ${path.targetRole} strategy`
                 }
-                className={`w-full py-2.5 px-4 rounded-lg text-xs font-semibold transition-colors ${
+                className={`w-full py-2.5 px-4 rounded-lg text-xs font-semibold transition-colors duration-150 ${
                   isCurrent
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
+                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                    : 'bg-sky-400 text-slate-950 hover:bg-sky-300'
                 }`}
               >
                 {isCurrent
@@ -279,6 +271,8 @@ export function CareerSimulatorModule({
           );
         })}
       </div>
+
+      <ProblemSolverBanner section="simulator" />
     </div>
   );
 }

@@ -40,7 +40,13 @@ import {
   requestRoadmapRecalculation,
   requestWeeklyBriefing,
 } from './nexus-service';
-import { cn } from './utils';
+import {
+  buildTextDataUri,
+  cn,
+  downloadTextFile,
+  getCurrentIsoDate,
+} from './utils';
+import { extractClientIp } from './nexus-api-handlers';
 import {
   isMobileViewportWidth,
   MOBILE_BREAKPOINT_PX,
@@ -59,6 +65,27 @@ import {
 test('cn utility merges Tailwind classes and resolves conflicts cleanly', () => {
   assert.equal(cn('px-2 py-1', 'px-4'), 'py-1 px-4');
   assert.equal(cn('text-slate-100', false && 'hidden', undefined), 'text-slate-100');
+});
+
+test('date, data URI, download no-op, and client IP helpers handle edge cases cleanly', () => {
+  assert.equal(getCurrentIsoDate(new Date('2026-12-03T15:30:00.000Z')), '2026-12-03');
+  assert.match(getCurrentIsoDate(), /^\d{4}-\d{2}-\d{2}$/);
+
+  const uri = buildTextDataUri('hello world', 'text/markdown');
+  assert.equal(uri, 'data:text/markdown;charset=utf-8,hello%20world');
+
+  // Safe server-side no-op when document is undefined
+  assert.doesNotThrow(() => downloadTextFile('content', 'test.txt'));
+
+  const forwardedHeaders = new Headers({
+    'x-forwarded-for': ' 203.0.113.10 , 10.0.0.1 ',
+  });
+  assert.equal(extractClientIp(forwardedHeaders), '203.0.113.10');
+
+  const realIpHeaders = new Headers({ 'x-real-ip': '198.51.100.5' });
+  assert.equal(extractClientIp(realIpHeaders), '198.51.100.5');
+
+  assert.equal(extractClientIp(new Headers()), 'local-client');
 });
 
 test('sanitizeTextInput strips XSS script tags, HTML tags, dangerous schemes, and enforces max length', () => {
