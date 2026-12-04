@@ -14,6 +14,8 @@ import {
   Briefcase,
   ChevronLeft,
   ChevronRight,
+  Cloud,
+  CloudOff,
   Compass,
   FolderGit2,
   GitBranch,
@@ -22,6 +24,8 @@ import {
   Sliders,
   X,
 } from 'lucide-react';
+import { CloudSyncStatus } from '@/hooks/use-nexus-state';
+import { CloudAuthUser } from '@/lib/nexus-cloud-sync';
 import { NavigationSection, StudentProfile } from '@/lib/nexus-types';
 import { AccessibleProgressBar } from './nexus-problem-banner';
 
@@ -52,6 +56,9 @@ export interface NexusSidebarProps {
   onCloseMobile: () => void;
   profile: StudentProfile;
   readinessScore: number;
+  authUser?: CloudAuthUser | null;
+  cloudSyncStatus?: CloudSyncStatus;
+  onOpenAuthModal?: () => void;
 }
 
 /**
@@ -69,6 +76,9 @@ export function NexusSidebar({
   onCloseMobile,
   profile,
   readinessScore,
+  authUser = null,
+  cloudSyncStatus = 'local-only',
+  onOpenAuthModal,
 }: NexusSidebarProps) {
   return (
     <>
@@ -188,6 +198,38 @@ export function NexusSidebar({
               <p className="text-[11px] text-slate-400 truncate">
                 {profile.primaryTargetCareer}
               </p>
+              {onOpenAuthModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenAuthModal();
+                    onCloseMobile();
+                  }}
+                  aria-label={
+                    authUser
+                      ? `Manage cloud account ${authUser.email || ''}`
+                      : 'Sign in with email to sync progress'
+                  }
+                  className="mt-1.5 w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.07] text-[11px] transition-colors"
+                >
+                  <span className="flex items-center gap-1.5 truncate">
+                    {authUser && cloudSyncStatus === 'synced' ? (
+                      <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <CloudOff className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate text-slate-300">
+                      {authUser
+                        ? cloudSyncStatus === 'synced'
+                          ? 'Cloud Synced'
+                          : cloudSyncStatus === 'needs-verification'
+                            ? 'Verify Email'
+                            : 'Syncing...'
+                        : 'Sign In to Save'}
+                    </span>
+                  </span>
+                </button>
+              )}
             </div>
           )}
           <button

@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private student account metadata strictly isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified student email address used for login and progress sync.",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name shown in the workspace account header.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authProvider": {
+          "type": "string",
+          "description": "Authentication provider identifier.",
+          "enum": ["password", "google.com"],
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded when the account was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded when account metadata was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "authProvider",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CareerWorkspace": {
+      "title": "CareerWorkspace",
+      "description": "Complete persisted NEXUS Career Intelligence OS state for a student using native Firestore maps and bounded lists.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student owning this workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version number for forward-compatible state migrations."
+        },
+        "profile": {
+          "type": "object",
+          "description": "Student profile including academic stage, branch, study hours, budget, skills, and primary target career."
+        },
+        "assessment": {
+          "type": "object",
+          "description": "Multi-dimensional career discovery assessment responses."
+        },
+        "careerRecommendations": {
+          "type": "array",
+          "description": "Bounded list (max 15) of AI/local career pathway recommendations."
+        },
+        "roadmap": {
+          "type": "array",
+          "description": "Bounded list (max 60) of dynamic career roadmap milestones and completion status."
+        },
+        "projects": {
+          "type": "array",
+          "description": "Bounded list (max 40) of portfolio capstone projects and completed steps."
+        },
+        "opportunities": {
+          "type": "array",
+          "description": "Bounded list (max 60) of tracked scholarships, internships, and hackathons."
+        },
+        "weeklyActivityHours": {
+          "type": "array",
+          "description": "Bounded list (max 14) of daily planned vs. completed study hours."
+        },
+        "chatHistory": {
+          "type": "array",
+          "description": "Bounded list (max 100) of AI Career Agent conversation messages."
+        },
+        "decisionHistory": {
+          "type": "array",
+          "description": "Bounded list (max 100) of dated student career decision audit entries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace document was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace progress was last synced."
+        }
+      },
+      "required": [
+        "ownerId",
+        "schemaVersion",
+        "profile",
+        "assessment",
+        "careerRecommendations",
+        "roadmap",
+        "projects",
+        "opportunities",
+        "weeklyActivityHours",
+        "chatHistory",
+        "decisionHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Private student account document storing verified email and display metadata."
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": {
+        "$ref": "#/entities/CareerWorkspace"
+      },
+      "description": "Persisted student career intelligence progress synced across devices and sessions."
+    }
+  }
+}

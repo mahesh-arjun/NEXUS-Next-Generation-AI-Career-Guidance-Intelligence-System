@@ -1,14 +1,18 @@
 /**
  * @fileoverview Main workspace layout and module router for NEXUS OS.
- * Delegates state lifecycle, persistence, offline detection, and race-safe API calls
- * to the useNexusState custom hook.
+ * Wraps the application in FirebaseAuthProvider, wires verified cloud progress sync,
+ * email login modal, and the 4-step post-login career domain & goal guidance wizard.
  */
 
 'use client';
 
-import React, { useState } from 'react';
-import { Menu } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Cloud, LogIn, Menu, RefreshCw, ShieldAlert } from 'lucide-react';
 import { NavigationSection } from '@/lib/nexus-types';
+import {
+  FirebaseAuthProvider,
+  useFirebaseAuth,
+} from '@/hooks/use-firebase-auth';
 import { useNexusState } from '@/hooks/use-nexus-state';
 import { NAV_ITEMS, NexusSidebar } from '@/components/nexus-sidebar';
 import { OverviewDashboard } from '@/components/nexus-overview';
@@ -22,17 +26,37 @@ import { ProgressAnalyticsModule } from '@/components/nexus-analytics';
 import { AICareerAgentModule } from '@/components/nexus-agent';
 import { SettingsAndMemoryModule } from '@/components/nexus-settings';
 import { NexusErrorBoundary } from '@/components/nexus-error-boundary';
+import { NexusAuthModal } from '@/components/nexus-auth-modal';
+import { NexusOnboardingFlow } from '@/components/nexus-onboarding-flow';
 
 /**
- * Root NEXUS Career Intelligence OS application page.
- *
- * @returns Full-viewport responsive workspace shell and active feature module.
+ * Inner workspace shell consuming FirebaseAuthProvider and useNexusState.
  */
-export default function NexusAppPage() {
+function NexusWorkspaceShell() {
   const [activeSection, setActiveSection] =
     useState<NavigationSection>('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+
+  const promptedOnboardingUidRef = useRef<string | null>(null);
+
+  const {
+    user,
+    authReady,
+    authLoading,
+    authError,
+    authNotice,
+    clearAuthFeedback,
+    signInWithEmail,
+    signUpWithEmail,
+    signInWithGoogle,
+    sendVerificationLink,
+    refreshVerificationStatus,
+    sendPasswordReset,
+    signOutUser,
+  } = useFirebaseAuth();
 
   const {
     state,
@@ -41,6 +65,9 @@ export default function NexusAppPage() {
     isOffline,
     errorBanner,
     setErrorBanner,
+    cloudSyncStatus,
+    lastSyncedAt,
+    handleForceCloudSync,
     groundingResult,
     handleToggleMilestone,
     handleUpdateMilestoneStatus,
@@ -57,11 +84,30 @@ export default function NexusAppPage() {
     handleLogDailyStudy,
     handleSendAgentMessage,
     handleAcceptAgentProposal,
+    handleCompleteOnboarding,
     handleUpdateProfile,
     handleImportStateJSON,
     handleResetToDemo,
     handleClearCustomData,
-  } = useNexusState();
+  } = useNexusState(user, authReady);
+
+  // Automatically guide newly signed-in users through Details -> Domain(s) -> Goals -> Guidance
+  // once their cloud profile check finishes and they are still on the unpersonalized demo profile.
+  useEffect(() => {
+    if (!authReady || !user) return;
+    if (cloudSyncStatus === 'syncing') return;
+    if (promptedOnboardingUidRef.current === user.uid) return;
+
+    if (state.profile.isDemoProfile) {
+      promptedOnboardingUidRef.current = user.uid;
+      queueMicrotask(() => {
+        setAuthModalOpen(false);
+        setOnboardingOpen(true);
+      });
+    } else {
+      promptedOnboardingUidRef.current = user.uid;
+    }
+  }, [authReady, user, cloudSyncStatus, state.profile.isDemoProfile]);
 
   const activeNavMeta =
     NAV_ITEMS.find((item) => item.id === activeSection) || NAV_ITEMS[0];
@@ -84,10 +130,13 @@ export default function NexusAppPage() {
         onCloseMobile={() => setMobileMenuOpen(false)}
         profile={state.profile}
         readinessScore={readiness.overallReadiness}
+        authUser={user}
+        cloudSyncStatus={cloudSyncStatus}
+        onOpenAuthModal={() => setAuthModalOpen(true)}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 px-4 sm:px-6 lg:px-8 border-b border-white/[0.07] bg-[#090C12]/90 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-8 shrink-0">
+        <header className="h-16 px-4 sm:px-6 lg:px-8 border-b border-white/[0.07] bg-[#090C12]/90 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-6 shrink-0">
           {/* Zone 1: Contextual Brand & Active Module Breadcrumb */}
           <div className="flex items-center gap-3 min-w-0 shrink-0">
             <button
@@ -105,7 +154,7 @@ export default function NexusAppPage() {
               <span className="text-slate-600" aria-hidden="true">
                 /
               </span>
-              <span className="text-slate-400 font-normal truncate max-w-[160px] sm:max-w-none">
+              <span className="text-slate-400 font-normal truncate max-w-[140px] sm:max-w-none">
                 {activeNavMeta.label}
               </span>
             </div>
@@ -147,8 +196,43 @@ export default function NexusAppPage() {
             ))}
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Account Sync Trigger + Primary Action */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              aria-label={
+                user
+                  ? `Account settings for ${user.email || 'signed in user'}`
+                  : 'Sign in with email to save progress'
+              }
+              className="px-3 py-2 text-xs font-medium text-slate-200 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            >
+              {user ? (
+                <>
+                  <Cloud
+                    className={`w-3.5 h-3.5 ${
+                      cloudSyncStatus === 'synced'
+                        ? 'text-emerald-400'
+                        : cloudSyncStatus === 'needs-verification'
+                          ? 'text-amber-300'
+                          : 'text-sky-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="hidden sm:inline max-w-[130px] truncate">
+                    {user.displayName || user.email}
+                  </span>
+                  <span className="sm:hidden">Account</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                  <span>Sign In</span>
+                </>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setActiveSection('agent')}
@@ -164,6 +248,41 @@ export default function NexusAppPage() {
           id="nexus-main-workspace"
           className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-10 lg:py-8 max-w-[1320px] w-full mx-auto space-y-6"
         >
+          {user && !user.emailVerified && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>
+                  Signed in as <strong>{user.email}</strong>. Click the verification link
+                  in your inbox to activate automatic cloud progress sync.
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => void refreshVerificationStatus()}
+                  className="px-3 py-1.5 text-xs font-semibold text-slate-950 bg-amber-300 hover:bg-amber-200 rounded-md inline-flex items-center gap-1 transition-colors"
+                >
+                  <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                  <span>I&apos;ve Verified</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => void sendVerificationLink()}
+                  className="px-3 py-1.5 text-xs font-medium text-amber-200 border border-amber-400/35 hover:bg-amber-400/10 rounded-md transition-colors"
+                >
+                  Resend Link
+                </button>
+              </div>
+            </div>
+          )}
+
           {isOffline && (
             <div
               role="status"
@@ -285,11 +404,61 @@ export default function NexusAppPage() {
                 onImportStateJSON={handleImportStateJSON}
                 onResetToDemo={handleResetToDemo}
                 onClearCustomData={handleClearCustomData}
+                authUser={user}
+                cloudSyncStatus={cloudSyncStatus}
+                lastSyncedAt={lastSyncedAt}
+                authLoading={authLoading}
+                onOpenAuthModal={() => setAuthModalOpen(true)}
+                onOpenOnboarding={() => setOnboardingOpen(true)}
+                onForceCloudSync={handleForceCloudSync}
+                onRefreshVerification={refreshVerificationStatus}
+                onSendVerificationLink={sendVerificationLink}
+                onSignOut={signOutUser}
               />
             )}
           </NexusErrorBoundary>
         </main>
       </div>
+
+      <NexusAuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        user={user}
+        authLoading={authLoading}
+        authError={authError}
+        authNotice={authNotice}
+        onClearFeedback={clearAuthFeedback}
+        onSignInWithEmail={signInWithEmail}
+        onSignUpWithEmail={signUpWithEmail}
+        onSignInWithGoogle={signInWithGoogle}
+        onSendVerificationLink={sendVerificationLink}
+        onRefreshVerification={refreshVerificationStatus}
+        onSendPasswordReset={sendPasswordReset}
+        onSignOut={signOutUser}
+      />
+
+      <NexusOnboardingFlow
+        key={user?.uid || 'guest-onboarding'}
+        open={onboardingOpen}
+        onClose={() => setOnboardingOpen(false)}
+        userEmail={user?.email || null}
+        initialName={user?.displayName || ''}
+        currentProfile={state.profile}
+        onCompleteOnboarding={handleCompleteOnboarding}
+      />
     </div>
+  );
+}
+
+/**
+ * Root NEXUS Career Intelligence OS application page wrapped with FirebaseAuthProvider.
+ *
+ * @returns Full-viewport responsive workspace shell with Email Auth & Cloud Sync.
+ */
+export default function NexusAppPage() {
+  return (
+    <FirebaseAuthProvider>
+      <NexusWorkspaceShell />
+    </FirebaseAuthProvider>
   );
 }

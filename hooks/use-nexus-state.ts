@@ -23,6 +23,19 @@ import {
   requestRoadmapRecalculation,
 } from '@/lib/nexus-service';
 import {
+  CloudAuthUser,
+  deleteCloudWorkspace,
+  ensureUserAccountDoc,
+  loadCloudWorkspace,
+  saveCloudWorkspace,
+  subscribeToCloudWorkspace,
+} from '@/lib/nexus-cloud-sync';
+import {
+  applyOnboardingToNexusState,
+  OnboardingFormInput,
+  OnboardingGuidanceAnalysis,
+} from '@/lib/nexus-onboarding';
+import {
   AssessmentResponses,
   NexusAppState,
   OpportunityGroundingResult,
@@ -30,6 +43,15 @@ import {
   StudentProfile,
 } from '@/lib/nexus-types';
 import { getCurrentIsoDate } from '@/lib/utils';
+
+export type CloudSyncStatus =
+  | 'local-only'
+  | 'needs-verification'
+  | 'syncing'
+  | 'synced'
+  | 'error';
+
+const CLOUD_SAVE_DEBOUNCE_MS = 800;
 
 /**
  * Helper to prepend a dated decision audit entry to state history.
@@ -196,20 +218,36 @@ export function applyAgentProposalApproval(
 
 /**
  * Custom React hook managing the full NEXUS OS state lifecycle, localStorage sync,
- * offline detection, and race-condition-safe async API actions.
+ * optional verified Firebase Firestore cloud persistence, offline detection,
+ * and race-condition-safe async API actions.
  *
- * @returns State, derived readiness metrics, network status, and action handlers.
+ * @param authUser - Optional authenticated Firebase user for cloud progress sync.
+ * @param authReady - True once initial Firebase auth state has resolved.
+ * @returns State, derived readiness metrics, cloud sync status, network status, and action handlers.
  */
-export function useNexusState() {
+export function useNexusState(
+  authUser: CloudAuthUser | null = null,
+  authReady = true
+) {
   const [state, setState] = useState<NexusAppState>(INITIAL_DEMO_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [cloudSyncStatus, setCloudSyncStatus] =
+    useState<CloudSyncStatus>('local-only');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [groundingResult, setGroundingResult] =
     useState<OpportunityGroundingResult | null>(null);
 
   const activeAbortController = useRef<AbortController | null>(null);
+  const stateRef = useRef<NexusAppState>(state);
+  const cloudHydratedUidRef = useRef<string | null>(null);
+  const suppressNextPushRef = useRef(false);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   /**
    * Executes an async NEXUS service request with automatic cancellation of any
@@ -287,6 +325,120 @@ export function useNexusState() {
       // Ignore browser storage quota errors
     }
   }, [state, hydrated]);
+
+  // Cloud hydration + real-time Firestore listener when a verified user is signed in
+  useEffect(() => {
+    if (!hydrated || !authReady) return;
+
+    if (!authUser) {
+      cloudHydratedUidRef.current = null;
+      queueMicrotask(() => setCloudSyncStatus('local-only'));
+      return;
+    }
+
+    if (!authUser.emailVerified) {
+      cloudHydratedUidRef.current = null;
+      queueMicrotask(() => setCloudSyncStatus('needs-verification'));
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribeSnapshot: (() => void) | null = null;
+
+    const bootstrapCloudWorkspace = async () => {
+      setCloudSyncStatus('syncing');
+      try {
+        await ensureUserAccountDoc(authUser);
+        if (cancelled) return;
+
+        const remoteState = await loadCloudWorkspace(authUser.uid);
+        if (cancelled) return;
+
+        if (remoteState) {
+          suppressNextPushRef.current = true;
+          setState(remoteState);
+        } else {
+          const current = stateRef.current;
+          const initialToPersist: NexusAppState =
+            current.profile.isDemoProfile && authUser.displayName
+              ? {
+                  ...current,
+                  profile: {
+                    ...current.profile,
+                    name: authUser.displayName,
+                    isDemoProfile: false,
+                    lastUpdated: new Date().toISOString(),
+                  },
+                }
+              : current;
+
+          if (initialToPersist !== current) {
+            suppressNextPushRef.current = true;
+            setState(initialToPersist);
+          }
+          await saveCloudWorkspace(authUser, initialToPersist);
+        }
+
+        if (cancelled) return;
+        cloudHydratedUidRef.current = authUser.uid;
+        setCloudSyncStatus('synced');
+        setLastSyncedAt(new Date().toISOString());
+
+        unsubscribeSnapshot = subscribeToCloudWorkspace(
+          authUser.uid,
+          (incomingRemote) => {
+            suppressNextPushRef.current = true;
+            setState(incomingRemote);
+            setCloudSyncStatus('synced');
+            setLastSyncedAt(new Date().toISOString());
+          },
+          (msg) => {
+            setCloudSyncStatus('error');
+            setErrorBanner(msg);
+          }
+        );
+      } catch {
+        if (!cancelled) {
+          setCloudSyncStatus('error');
+          setErrorBanner(
+            'Cloud sync encountered an error. Your progress remains safely saved locally in this browser.'
+          );
+        }
+      }
+    };
+
+    void bootstrapCloudWorkspace();
+
+    return () => {
+      cancelled = true;
+      unsubscribeSnapshot?.();
+    };
+  }, [hydrated, authReady, authUser]);
+
+  // Debounced auto-save to Firestore whenever local state mutates
+  useEffect(() => {
+    if (!hydrated || !authReady || !authUser || !authUser.emailVerified) return;
+    if (cloudHydratedUidRef.current !== authUser.uid) return;
+
+    if (suppressNextPushRef.current) {
+      suppressNextPushRef.current = false;
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCloudSyncStatus('syncing');
+      void saveCloudWorkspace(authUser, state)
+        .then(() => {
+          setCloudSyncStatus('synced');
+          setLastSyncedAt(new Date().toISOString());
+        })
+        .catch(() => {
+          setCloudSyncStatus('error');
+        });
+    }, CLOUD_SAVE_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [state, hydrated, authReady, authUser]);
 
   const readiness = useMemo(
     () => calculateCareerReadiness(state.profile, state.roadmap),
@@ -512,6 +664,13 @@ export function useNexusState() {
     setState((prev) => applyAgentProposalApproval(prev, msgId));
   }, []);
 
+  const handleCompleteOnboarding = useCallback(
+    (input: OnboardingFormInput, guidance: OnboardingGuidanceAnalysis) => {
+      setState((prev) => applyOnboardingToNexusState(prev, input, guidance));
+    },
+    []
+  );
+
   const handleUpdateProfile = useCallback((updated: StudentProfile) => {
     setState((prev) => ({
       ...prev,
@@ -552,10 +711,31 @@ export function useNexusState() {
     setState(INITIAL_DEMO_STATE);
   }, []);
 
+  const handleForceCloudSync = useCallback(async () => {
+    if (!authUser || !authUser.emailVerified) return;
+    setCloudSyncStatus('syncing');
+    try {
+      await ensureUserAccountDoc(authUser);
+      await saveCloudWorkspace(authUser, stateRef.current);
+      setCloudSyncStatus('synced');
+      setLastSyncedAt(new Date().toISOString());
+    } catch {
+      setCloudSyncStatus('error');
+      setErrorBanner(
+        'Manual cloud sync failed. Check your connection and try again.'
+      );
+    }
+  }, [authUser]);
+
   const handleClearCustomData = useCallback(() => {
     window.localStorage.removeItem(APP_CONFIG.STORAGE_KEY);
     setState(INITIAL_DEMO_STATE);
-  }, []);
+    if (authUser && authUser.emailVerified) {
+      void deleteCloudWorkspace(authUser.uid).catch(() => {
+        // Ignore cloud delete failure if doc was already absent
+      });
+    }
+  }, [authUser]);
 
   return {
     state,
@@ -564,6 +744,9 @@ export function useNexusState() {
     isOffline,
     errorBanner,
     setErrorBanner,
+    cloudSyncStatus,
+    lastSyncedAt,
+    handleForceCloudSync,
     groundingResult,
     handleToggleMilestone,
     handleUpdateMilestoneStatus,
@@ -580,6 +763,7 @@ export function useNexusState() {
     handleLogDailyStudy,
     handleSendAgentMessage,
     handleAcceptAgentProposal,
+    handleCompleteOnboarding,
     handleUpdateProfile,
     handleImportStateJSON,
     handleResetToDemo,

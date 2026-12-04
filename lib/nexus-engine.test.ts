@@ -48,6 +48,19 @@ import {
 } from './utils';
 import { extractClientIp } from './nexus-api-handlers';
 import {
+  BLUEPRINT_LIMITS,
+  buildCareerWorkspacePayload,
+  buildUserAccountPayload,
+  extractNexusStateFromCloudDoc,
+  stripUndefinedDeep,
+} from './nexus-cloud-sync';
+import {
+  analyzeOnboardingCareerGuidance,
+  applyOnboardingToNexusState,
+  getSuggestedGoalsForDomains,
+  OnboardingFormInput,
+} from './nexus-onboarding';
+import {
   isMobileViewportWidth,
   MOBILE_BREAKPOINT_PX,
 } from '../hooks/use-mobile';
@@ -768,4 +781,94 @@ test('formatCareerDossierMarkdown exports structured Markdown with student conte
   assert.ok(md.includes('## 4. Dynamic Career Roadmap Milestones'));
   assert.ok(md.includes('## 5. Portfolio Capstone Project Specifications'));
 });
+
+test('cloud sync payload builders strip undefined keys, enforce blueprint array caps, and rehydrate state cleanly', () => {
+  const cleaned = stripUndefinedDeep({ a: 1, b: undefined, nested: { c: 'ok', d: undefined } });
+  assert.deepEqual(cleaned, { a: 1, nested: { c: 'ok' } });
+
+  const account = buildUserAccountPayload({
+    uid: 'uid_student_99',
+    email: 'priya@iitb.ac.in',
+    displayName: '<b>Priya Nair</b>',
+    emailVerified: true,
+    authProvider: 'password',
+  });
+  assert.equal(account.uid, 'uid_student_99');
+  assert.equal(account.displayName, 'Priya Nair');
+  assert.equal(account.authProvider, 'password');
+
+  const bloatedState = {
+    ...INITIAL_DEMO_STATE,
+    chatHistory: Array.from({ length: 140 }, (_, i) => ({
+      id: `m-${i}`,
+      role: 'student' as const,
+      timestamp: '2026-12-04T00:00:00Z',
+      content: `Message ${i}`,
+    })),
+  };
+  const workspace = buildCareerWorkspacePayload('uid_student_99', bloatedState);
+  assert.equal(workspace.ownerId, 'uid_student_99');
+  assert.equal(workspace.chatHistory.length, BLUEPRINT_LIMITS.MAX_CHAT_HISTORY);
+
+  const rehydrated = extractNexusStateFromCloudDoc(
+    workspace as unknown as Record<string, unknown>
+  );
+  assert.ok(rehydrated !== null);
+  assert.equal(rehydrated?.profile.name, INITIAL_DEMO_STATE.profile.name);
+  assert.equal(extractNexusStateFromCloudDoc(undefined), null);
+});
+
+test('post-login onboarding supports single/multiple domains, custom interest/goal, and applies personalized career guidance', () => {
+  // Multi-domain interdisciplinary match: embedded + aiml => Edge AI & TinyML
+  const multiGoals = getSuggestedGoalsForDomains(['embedded', 'aiml']);
+  assert.ok(
+    multiGoals.some(
+      (g) => g.isInterdisciplinary && g.title.includes('Edge AI')
+    )
+  );
+
+  // Custom interest produces tailored goal suggestion
+  const customGoals = getSuggestedGoalsForDomains([], 'Quantum Computing');
+  assert.ok(customGoals[0].title.includes('Quantum Computing'));
+
+  const onboardingInput: OnboardingFormInput = {
+    name: 'Priya Nair',
+    email: 'priya@college.edu.in',
+    academicStage: 'Second-Year Undergraduate',
+    degree: 'B.Tech',
+    branch: 'Electronics & Communication',
+    institutionCity: 'Hyderabad, Telangana',
+    dailyStudyHours: 3,
+    monthlyBudgetINR: 800,
+    domainSelectionMode: 'multiple',
+    selectedDomainIds: ['embedded', 'aiml'],
+    customInterest: '',
+    selectedGoalTitle: 'Edge AI & TinyML Systems Engineer',
+    customGoal: '',
+  };
+
+  const guidance = analyzeOnboardingCareerGuidance(onboardingInput);
+  assert.equal(guidance.resolvedGoal, 'Edge AI & TinyML Systems Engineer');
+  assert.equal(guidance.isInterdisciplinary, true);
+  assert.equal(guidance.next30DaysActions.length, 3);
+  assert.ok(guidance.coreSkillsToFocus.length >= 3);
+
+  const nextState = applyOnboardingToNexusState(
+    INITIAL_DEMO_STATE,
+    onboardingInput,
+    guidance
+  );
+  assert.equal(nextState.profile.name, 'Priya Nair');
+  assert.equal(nextState.profile.isDemoProfile, false);
+  assert.equal(
+    nextState.profile.primaryTargetCareer,
+    'Edge AI & TinyML Systems Engineer'
+  );
+  assert.ok(
+    nextState.chatHistory[nextState.chatHistory.length - 1].content.includes(
+      'Personalized Career Guidance for Priya Nair'
+    )
+  );
+});
+
 

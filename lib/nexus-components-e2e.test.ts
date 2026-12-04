@@ -447,4 +447,71 @@ test('next.config.ts configures Content-Security-Policy, X-Content-Type-Options,
   );
 });
 
+test('NexusAuthModal, AccountSyncCard, and NexusOnboardingFlow render accessible email login and career onboarding UI', async () => {
+  const { NexusAuthModal } = await import('@/components/nexus-auth-modal');
+  const { AccountSyncCard } = await import('@/components/nexus-account-card');
+  const { NexusOnboardingFlow } = await import('@/components/nexus-onboarding-flow');
+
+  const authHtml = renderToStaticMarkup(
+    React.createElement(NexusAuthModal, {
+      open: true,
+      onClose: () => {},
+      user: null,
+      authLoading: false,
+      authError: null,
+      authNotice: null,
+      onClearFeedback: () => {},
+      onSignInWithEmail: async () => true,
+      onSignUpWithEmail: async () => true,
+      onSignInWithGoogle: async () => true,
+      onSendVerificationLink: async () => true,
+      onRefreshVerification: async () => true,
+      onSendPasswordReset: async () => true,
+      onSignOut: async () => {},
+    })
+  );
+  assert.ok(authHtml.includes('Sign In to Save Your Progress'));
+  assert.ok(authHtml.includes('Email Sign In'));
+  assert.ok(authHtml.includes('Create Account'));
+  assert.ok(authHtml.includes('Continue with Google'));
+
+  const syncCardHtml = renderToStaticMarkup(
+    React.createElement(AccountSyncCard, {
+      user: {
+        uid: 'uid_demo_1',
+        email: 'aarav@college.edu.in',
+        displayName: 'Aarav Sharma',
+        emailVerified: true,
+        authProvider: 'password',
+      },
+      cloudSyncStatus: 'synced',
+      lastSyncedAt: '2026-12-04T02:00:00Z',
+      authLoading: false,
+      onOpenAuthModal: () => {},
+      onForceCloudSync: async () => {},
+      onRefreshVerification: async () => true,
+      onSendVerificationLink: async () => true,
+      onSignOut: async () => {},
+    })
+  );
+  assert.ok(syncCardHtml.includes('Cloud Progress Backup Active'));
+  assert.ok(syncCardHtml.includes('aarav@college.edu.in'));
+
+  const onboardingHtml = renderToStaticMarkup(
+    React.createElement(NexusOnboardingFlow, {
+      open: true,
+      onClose: () => {},
+      userEmail: 'priya@college.edu.in',
+      initialName: 'Priya Nair',
+      currentProfile: INITIAL_DEMO_STATE.profile,
+      onCompleteOnboarding: () => {},
+    })
+  );
+  assert.ok(onboardingHtml.includes('Tell Us About Yourself'));
+  assert.ok(onboardingHtml.includes('2. Choose Domain(s)'));
+  assert.ok(onboardingHtml.includes('3. Pick Career Goal'));
+  assert.ok(onboardingHtml.includes('4. Career Guidance'));
+});
+
+
 

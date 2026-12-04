@@ -1,0 +1,308 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Reusable Hardened Security Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Master Gate: Verifies parent UserAccount exists and belongs to the caller
+    function parentAccountExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap & Blueprint Synchronicity)
+    // =========================================================================
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'authProvider',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'authProvider',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.authProvider is string
+        && data.authProvider.size() >= 1
+        && data.authProvider.size() <= 32
+        && data.authProvider in ['password', 'google.com']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBoundedMapList(listVal, maxLen) {
+      return listVal is list
+        && listVal.size() <= maxLen
+        && (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function isValidProfileMap(profile) {
+      return profile is map
+        && profile.keys().hasAll([
+          'id',
+          'name',
+          'academicStage',
+          'branch',
+          'primaryTargetCareer',
+          'dailyStudyHours',
+          'monthlyBudgetINR',
+          'skills'
+        ])
+        && profile.keys().hasOnly([
+          'id',
+          'name',
+          'isDemoProfile',
+          'academicStage',
+          'degree',
+          'branch',
+          'institutionCity',
+          'cgpaOrPercentage',
+          'dailyStudyHours',
+          'monthlyBudgetINR',
+          'availableEquipment',
+          'interests',
+          'strengths',
+          'workingStyle',
+          'primaryTargetCareer',
+          'alternativeCareers',
+          'skills',
+          'achievements',
+          'lastUpdated'
+        ])
+        && profile.id is string
+        && profile.id.size() >= 1
+        && profile.id.size() <= 128
+        && profile.name is string
+        && profile.name.size() >= 1
+        && profile.name.size() <= 100
+        && profile.academicStage is string
+        && profile.academicStage.size() >= 1
+        && profile.academicStage.size() <= 80
+        && profile.branch is string
+        && profile.branch.size() >= 1
+        && profile.branch.size() <= 120
+        && profile.primaryTargetCareer is string
+        && profile.primaryTargetCareer.size() >= 1
+        && profile.primaryTargetCareer.size() <= 120
+        && (profile.dailyStudyHours is int || profile.dailyStudyHours is float)
+        && profile.dailyStudyHours >= 0.5
+        && profile.dailyStudyHours <= 12
+        && (profile.monthlyBudgetINR is int || profile.monthlyBudgetINR is float)
+        && profile.monthlyBudgetINR >= 0
+        && profile.monthlyBudgetINR <= 500000
+        && isValidBoundedMapList(profile.skills, 30);
+    }
+
+    function isValidCareerWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'schemaVersion',
+          'profile',
+          'assessment',
+          'careerRecommendations',
+          'roadmap',
+          'projects',
+          'opportunities',
+          'weeklyActivityHours',
+          'chatHistory',
+          'decisionHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'schemaVersion',
+          'profile',
+          'assessment',
+          'careerRecommendations',
+          'roadmap',
+          'projects',
+          'opportunities',
+          'weeklyActivityHours',
+          'chatHistory',
+          'decisionHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 100
+        && isValidProfileMap(data.profile)
+        && data.assessment is map
+        && isValidBoundedMapList(data.careerRecommendations, 15)
+        && isValidBoundedMapList(data.roadmap, 60)
+        && isValidBoundedMapList(data.projects, 40)
+        && isValidBoundedMapList(data.opportunities, 60)
+        && isValidBoundedMapList(data.weeklyActivityHours, 14)
+        && isValidBoundedMapList(data.chatHistory, 100)
+        && isValidBoundedMapList(data.decisionHistory, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection: /users/{userId} (PII Isolated to Owner Only)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId);
+
+      // Never allow listing user accounts (prevents PII directory scraping)
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update display profile metadata
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'updatedAt'
+          ])
+          ||
+          // Action 2: Sync verified email or provider metadata on login
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'email',
+            'authProvider',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId)
+        && isValidId(userId);
+
+      // =======================================================================
+      // Subcollection: /users/{userId}/workspaces/{workspaceId}
+      // =======================================================================
+      match /workspaces/{workspaceId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(workspaceId)
+          && isOwner(userId)
+          && parentAccountExists(userId);
+
+        // Pillar 8: Rule-enforced owner query boundary with zero get() calls
+        allow list: if isSignedIn()
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(workspaceId)
+          && isValidCareerWorkspace(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentAccountExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(workspaceId)
+          && isValidCareerWorkspace(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentAccountExists(userId)
+          && (
+            // Action 1: Full workspace progress sync
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'schemaVersion',
+              'profile',
+              'assessment',
+              'careerRecommendations',
+              'roadmap',
+              'projects',
+              'opportunities',
+              'weeklyActivityHours',
+              'chatHistory',
+              'decisionHistory',
+              'updatedAt'
+            ])
+            ||
+            // Action 2: Targeted profile & roadmap update
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'profile',
+              'roadmap',
+              'decisionHistory',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(workspaceId)
+          && parentAccountExists(userId);
+      }
+    }
+  }
+}
