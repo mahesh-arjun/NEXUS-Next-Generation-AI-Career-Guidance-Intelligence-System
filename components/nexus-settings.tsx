@@ -1,0 +1,342 @@
+'use client';
+
+import React, { useState } from 'react';
+import { FileDown, RotateCcw, Trash2 } from 'lucide-react';
+import { AcademicStage, NexusAppState, StudentProfile } from '@/lib/nexus-types';
+import { ACADEMIC_STAGES } from '@/lib/nexus-config';
+import { sanitizeTextInput } from '@/lib/nexus-security';
+import { ProblemSolverBanner } from './nexus-problem-banner';
+
+export interface SettingsAndMemoryModuleProps {
+  state: NexusAppState;
+  onUpdateProfile: (updated: StudentProfile) => void;
+  onResetToDemo: () => void;
+  onClearCustomData: () => void;
+}
+
+export function SettingsAndMemoryModule({
+  state,
+  onUpdateProfile,
+  onResetToDemo,
+  onClearCustomData,
+}: SettingsAndMemoryModuleProps) {
+  const [form, setForm] = useState<StudentProfile>(state.profile);
+  const [statusNotice, setStatusNotice] = useState('');
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = sanitizeTextInput(form.name, 100);
+    const cleanBranch = sanitizeTextInput(form.branch, 120);
+    if (!cleanName || !cleanBranch) {
+      setStatusNotice('Name and Academic Branch cannot be empty.');
+      return;
+    }
+    onUpdateProfile({
+      ...form,
+      name: cleanName,
+      branch: cleanBranch,
+      isDemoProfile: false,
+      lastUpdated: new Date().toISOString(),
+    });
+    setStatusNotice(
+      'Student profile and adaptive memory updated and persisted.'
+    );
+  };
+
+  const handleExportJSON = () => {
+    const dataStr =
+      'data:text/json;charset=utf-8,' +
+      encodeURIComponent(JSON.stringify(state, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute(
+      'download',
+      `nexus_profile_${form.name.replace(/\s+/g, '_')}.json`
+    );
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    setStatusNotice('Exported complete student career memory as JSON.');
+  };
+
+  return (
+    <div className="space-y-6">
+      <ProblemSolverBanner section="settings" />
+
+      <div className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="text-xs text-cyan-300 font-medium">
+            Adaptive Career Memory · Full Student Data Ownership (Inspect, Edit,
+            Export, Reset)
+          </div>
+          <h2
+            className="text-xl font-bold text-slate-100 mt-1"
+            style={{ fontFamily: 'var(--font-display), sans-serif' }}
+          >
+            Student Profile & Persistence Controls
+          </h2>
+          <p className="text-xs text-slate-300 mt-0.5">
+            NEXUS never collects sensitive government IDs (Aadhaar/PAN) or
+            passwords. All data persists locally in your browser with full JSON
+            export.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleExportJSON}
+            aria-label="Export student career memory as JSON file"
+            className="px-3.5 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-lg flex items-center gap-1.5"
+          >
+            <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Export Memory JSON</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onResetToDemo();
+              setForm(state.profile);
+              setStatusNotice(
+                'Reloaded Aarav Sharma (First-Year ECE) demonstration journey.'
+              );
+            }}
+            aria-label="Reset profile to demonstration student Aarav Sharma"
+            className="px-3.5 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 rounded-lg flex items-center gap-1.5"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Reset to Demo Student</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClearCustomData();
+              setStatusNotice(
+                'Cleared stored browser state and reinitialized clean profile.'
+              );
+            }}
+            aria-label="Delete stored browser memory"
+            className="px-3.5 py-2 text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 rounded-lg flex items-center gap-1.5"
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Delete Stored Memory</span>
+          </button>
+        </div>
+      </div>
+
+      {statusNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="p-3.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-300"
+        >
+          {statusNotice}
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSave}
+        aria-label="Edit Student Profile and Constraints"
+        className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90 space-y-4"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label
+              htmlFor="prof-name"
+              className="block text-xs text-slate-300 mb-1"
+            >
+              Student Name
+            </label>
+            <input
+              id="prof-name"
+              type="text"
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-stage"
+              className="block text-xs text-slate-300 mb-1"
+            >
+              Academic Level / Stage (India)
+            </label>
+            <select
+              id="prof-stage"
+              value={form.academicStage}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  academicStage: e.target.value as AcademicStage,
+                })
+              }
+              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            >
+              {ACADEMIC_STAGES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-degree"
+              className="block text-xs text-slate-300 mb-1"
+            >
+              Degree / Stream (e.g., B.Tech, Diploma, Class 12 MPC)
+            </label>
+            <input
+              id="prof-degree"
+              type="text"
+              value={form.degree}
+              onChange={(e) => setForm({ ...form, degree: e.target.value })}
+              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-branch"
+              className="block text-xs text-slate-300 mb-1"
+            >
+              Academic Branch / Specialization
+            </label>
+            <input
+              id="prof-branch"
+              type="text"
+              required
+              value={form.branch}
+              onChange={(e) => setForm({ ...form, branch: e.target.value })}
+              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-city"
+              className="block text-xs text-slate-300 mb-1"
+            >
+              City & State (Regional Job Market Context)
+            </label>
+            <input
+              id="prof-city"
+              type="text"
+              value={form.institutionCity}
+              onChange={(e) =>
+                setForm({ ...form, institutionCity: e.target.value })
+              }
+              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-cgpa"
+              className="block text-xs text-slate-300 mb-1"
+            >
+              Current CGPA / Board Percentage
+            </label>
+            <input
+              id="prof-cgpa"
+              type="text"
+              value={form.cgpaOrPercentage}
+              onChange={(e) =>
+                setForm({ ...form, cgpaOrPercentage: e.target.value })
+              }
+              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-hours"
+              className="block text-xs text-slate-300 mb-1"
+            >
+              Available Daily Study Hours
+            </label>
+            <input
+              id="prof-hours"
+              type="number"
+              min={0.5}
+              max={10}
+              step={0.5}
+              value={form.dailyStudyHours}
+              onChange={(e) =>
+                setForm({ ...form, dailyStudyHours: Number(e.target.value) })
+              }
+              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-budget"
+              className="block text-xs text-slate-300 mb-1"
+            >
+              Monthly Learning Budget (INR ₹)
+            </label>
+            <input
+              id="prof-budget"
+              type="number"
+              min={0}
+              max={50000}
+              step={100}
+              value={form.monthlyBudgetINR}
+              onChange={(e) =>
+                setForm({ ...form, monthlyBudgetINR: Number(e.target.value) })
+              }
+              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-target"
+              className="block text-xs text-slate-300 mb-1"
+            >
+              Primary Target Career
+            </label>
+            <input
+              id="prof-target"
+              type="text"
+              value={form.primaryTargetCareer}
+              onChange={(e) =>
+                setForm({ ...form, primaryTargetCareer: e.target.value })
+              }
+              className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="prof-style"
+            className="block text-xs text-slate-300 mb-1"
+          >
+            Preferred Working & Learning Style
+          </label>
+          <input
+            id="prof-style"
+            type="text"
+            value={form.workingStyle}
+            onChange={(e) => setForm({ ...form, workingStyle: e.target.value })}
+            className="w-full bg-[#080C16] border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-slate-100"
+          />
+        </div>
+
+        <button
+          type="submit"
+          aria-label="Save student profile and recalculate intelligence context"
+          className="px-5 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg"
+        >
+          Save Profile & Recalculate Intelligence Context
+        </button>
+      </form>
+    </div>
+  );
+}

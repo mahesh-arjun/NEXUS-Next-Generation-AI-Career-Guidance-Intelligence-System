@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Deterministic career intelligence engine for NEXUS OS.
+ * Computes career readiness scores, skill-gap rankings, calibrated study schedules,
+ * adaptive roadmaps, pathway simulations, opportunity filtering, and weekly briefings.
+ */
+
+import { ENGINE_CONSTANTS } from './nexus-config';
 import {
   AssessmentResponses,
   CareerRecommendation,
@@ -15,6 +22,10 @@ import {
 /**
  * Calculates overall career readiness percentage based on current vs target skill levels
  * and roadmap milestone completion. Pure, deterministic calculation.
+ *
+ * @param profile - Current student profile containing skill proficiencies.
+ * @param roadmap - Current list of roadmap milestones and statuses.
+ * @returns Readiness breakdown including overall, skill, and milestone percentages.
  */
 export function calculateCareerReadiness(
   profile: StudentProfile,
@@ -45,10 +56,18 @@ export function calculateCareerReadiness(
 
   const milestoneCompletionRate =
     totalMilestones > 0
-      ? Math.round(((completedMilestones + inProgressMilestones * 0.35) / totalMilestones) * 100)
+      ? Math.round(
+          ((completedMilestones +
+            inProgressMilestones * ENGINE_CONSTANTS.IN_PROGRESS_MILESTONE_CREDIT) /
+            totalMilestones) *
+            100
+        )
       : 0;
 
-  const overallReadiness = Math.round(skillReadiness * 0.65 + milestoneCompletionRate * 0.35);
+  const overallReadiness = Math.round(
+    skillReadiness * ENGINE_CONSTANTS.SKILL_READINESS_WEIGHT +
+      milestoneCompletionRate * ENGINE_CONSTANTS.MILESTONE_COMPLETION_WEIGHT
+  );
 
   return {
     overallReadiness: Math.min(100, Math.max(0, overallReadiness)),
@@ -62,15 +81,22 @@ export function calculateCareerReadiness(
 /**
  * Computes transparent skill gaps comparing student's current proficiency against target requirements.
  * Never fabricates external course URLs or prices; generates verifiable search queries and practical exercises.
+ *
+ * @param profile - Student profile containing current and target skill ratings.
+ * @returns Sorted array of SkillGapItem objects from largest to smallest gap.
  */
 export function computeSkillGapAnalysis(profile: StudentProfile): SkillGapItem[] {
   const targetCareer = profile.primaryTargetCareer;
 
-  return profile.skills
+  return (profile.skills || [])
     .map((skill) => {
       const gap = Math.max(0, skill.targetLevel - skill.currentLevel);
       const priorityLevel: SkillGapItem['priorityLevel'] =
-        gap >= 35 ? 'Immediate' : gap >= 15 ? 'Secondary' : 'Maintenance';
+        gap >= ENGINE_CONSTANTS.IMMEDIATE_GAP_THRESHOLD
+          ? 'Immediate'
+          : gap >= ENGINE_CONSTANTS.SECONDARY_GAP_THRESHOLD
+            ? 'Secondary'
+            : 'Maintenance';
 
       return {
         skillName: skill.name,
@@ -102,7 +128,8 @@ export function generateStudySchedule(
   dailyBlocks: StudyPlanBlock[];
   weeklyBlocks: StudyPlanBlock[];
 } {
-  const dailyHours = Math.max(0.5, profile.dailyStudyHours || 2);
+  const rawHours = Number(profile.dailyStudyHours);
+  const dailyHours = Math.max(0.5, Number.isFinite(rawHours) && rawHours > 0 ? rawHours : 0.5);
   const topGap = skillGaps[0]?.skillName || 'Core Programming Fundamentals';
   const secondGap = skillGaps[1]?.skillName || 'Data Structures & Problem Solving';
   const thirdGap = skillGaps[2]?.skillName || 'Applied Systems Project';

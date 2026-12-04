@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "clean": "next clean"
+    "clean": "next clean",
+    "test": "tsx --test lib/nexus-engine.test.ts lib/nexus-components-e2e.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

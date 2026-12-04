@@ -1,72 +1,27 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  ArrowRight,
   BarChart3,
   BookOpen,
   Bot,
   Briefcase,
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  Code2,
   Compass,
-  Cpu,
-  ExternalLink,
-  FileDown,
-  Filter,
   FolderGit2,
   GitBranch,
-  GraduationCap,
-  Layers,
   LayoutDashboard,
-  Menu,
-  Play,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  Send,
   Settings,
-  ShieldAlert,
   Sliders,
-  Target,
-  Trash2,
   X,
 } from 'lucide-react';
-import {
-  NexusAppState,
-  NavigationSection,
-  RoadmapMilestone,
-  StudentProfile,
-  AssessmentResponses,
-  CareerRecommendation,
-  ProjectSpecification,
-} from '@/lib/nexus-types';
-import {
-  DEMO_PATHWAYS,
-  INITIAL_DEMO_STATE,
-  SKILL_GRAPH_EDGES,
-  SKILL_GRAPH_NODES,
-} from '@/lib/nexus-demo-data';
-import {
-  calculateCareerReadiness,
-  computeSkillGapAnalysis,
-  filterOpportunities,
-  generateStudySchedule,
-  generateWeeklyBriefing,
-  recalculateRoadmapForCareer,
-  simulateCareerPathways,
-} from '@/lib/nexus-engine';
+import { NavigationSection, StudentProfile } from '@/lib/nexus-types';
+import { AccessibleProgressBar } from './nexus-problem-banner';
 
-const STORAGE_KEY = 'nexus_career_os_state_v1';
-
-const NAV_ITEMS: {
+export const NAV_ITEMS: {
   id: NavigationSection;
   label: string;
   stageTag: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 }[] = [
   { id: 'overview', label: 'Overview', stageTag: 'OS Core', icon: LayoutDashboard },
   { id: 'discovery', label: 'Career Discovery', stageTag: 'Discover', icon: Compass },
@@ -80,6 +35,17 @@ const NAV_ITEMS: {
   { id: 'settings', label: 'Settings & Memory', stageTag: 'Profile', icon: Settings },
 ];
 
+export interface NexusSidebarProps {
+  activeSection: NavigationSection;
+  onSelectSection: (s: NavigationSection) => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+  profile: StudentProfile;
+  readinessScore: number;
+}
+
 export function NexusSidebar({
   activeSection,
   onSelectSection,
@@ -89,16 +55,7 @@ export function NexusSidebar({
   onCloseMobile,
   profile,
   readinessScore,
-}: {
-  activeSection: NavigationSection;
-  onSelectSection: (s: NavigationSection) => void;
-  collapsed: boolean;
-  onToggleCollapse: () => void;
-  mobileOpen: boolean;
-  onCloseMobile: () => void;
-  profile: StudentProfile;
-  readinessScore: number;
-}) {
+}: NexusSidebarProps) {
   return (
     <>
       {mobileOpen && (
@@ -110,7 +67,7 @@ export function NexusSidebar({
       )}
       <aside
         aria-label="Primary Workspace Navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#0B101E] border-r border-slate-800/80 transition-transform duration-150 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#0B101E] border-r border-slate-800/80 transition-transform duration-150 motion-reduce:transition-none lg:static lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'w-20' : 'w-72'}`}
       >
@@ -118,9 +75,13 @@ export function NexusSidebar({
           <button
             type="button"
             onClick={() => onSelectSection('overview')}
-            className="flex items-center gap-2.5 text-left focus:outline-none"
+            aria-label="Go to NEXUS Overview Dashboard"
+            className="flex items-center gap-2.5 text-left focus-visible:outline-cyan-400"
           >
-            <div className="flex items-center justify-center w-8 h-8 rounded-md bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 font-mono font-bold text-sm shrink-0">
+            <div
+              aria-hidden="true"
+              className="flex items-center justify-center w-8 h-8 rounded-md bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono font-bold text-sm shrink-0"
+            >
               NX
             </div>
             {!collapsed && (
@@ -131,8 +92,8 @@ export function NexusSidebar({
                 >
                   NEXUS
                 </span>
-                <span className="block text-[11px] text-slate-400 whitespace-nowrap">
-                  Career Intelligence OS
+                <span className="block text-[11px] text-slate-300 whitespace-nowrap">
+                  CareerSaathi Intelligence OS
                 </span>
               </div>
             )}
@@ -140,14 +101,17 @@ export function NexusSidebar({
           <button
             type="button"
             onClick={onCloseMobile}
-            aria-label="Close mobile navigation"
-            className="p-1.5 text-slate-400 hover:text-slate-100 lg:hidden"
+            aria-label="Close mobile navigation menu"
+            className="p-2 text-slate-300 hover:text-slate-100 lg:hidden"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden={true} />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-4 px-2.5 space-y-1">
+        <nav
+          aria-label="Career Operating System Modules"
+          className="flex-1 overflow-y-auto py-4 px-2.5 space-y-1"
+        >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
@@ -160,18 +124,28 @@ export function NexusSidebar({
                   onCloseMobile();
                 }}
                 aria-current={isActive ? 'page' : undefined}
+                aria-label={`${item.label} (${item.stageTag})`}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   isActive
                     ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50 border border-transparent'
+                    : 'text-slate-300 hover:text-slate-100 hover:bg-slate-800/50 border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
-                  {!collapsed && <span className="truncate whitespace-nowrap">{item.label}</span>}
+                  <Icon
+                    aria-hidden={true}
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-cyan-300' : 'text-slate-300'
+                    }`}
+                  />
+                  {!collapsed && (
+                    <span className="truncate whitespace-nowrap">
+                      {item.label}
+                    </span>
+                  )}
                 </div>
                 {!collapsed && (
-                  <span className="text-[11px] text-slate-500 font-mono whitespace-nowrap ml-2">
+                  <span className="text-[11px] text-slate-300 font-mono whitespace-nowrap ml-2">
                     {item.stageTag}
                   </span>
                 )}
@@ -182,18 +156,18 @@ export function NexusSidebar({
 
         <div className="p-3 border-t border-slate-800/80 space-y-2">
           {!collapsed && (
-            <div className="p-3 rounded-lg bg-[#080C16] border border-slate-800/80">
-              <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-                <span className="truncate">{profile.name}</span>
-                <span className="font-mono tabular-nums text-cyan-400">{readinessScore}%</span>
+            <div className="p-3 rounded-lg bg-[#080C16] border border-slate-800/80 space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-slate-300">
+                <span className="truncate font-medium">{profile.name}</span>
+                <span className="font-mono tabular-nums text-cyan-300">
+                  {readinessScore}% Ready
+                </span>
               </div>
-              <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-cyan-400 transition-all duration-200"
-                  style={{ width: `${readinessScore}%` }}
-                />
-              </div>
-              <p className="mt-1.5 text-[11px] text-slate-400 truncate">
+              <AccessibleProgressBar
+                label={`Overall career readiness for ${profile.name}`}
+                value={readinessScore}
+              />
+              <p className="text-[11px] text-slate-300 truncate">
                 Target: {profile.primaryTargetCareer}
               </p>
             </div>
@@ -201,7 +175,13 @@ export function NexusSidebar({
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:flex w-full items-center justify-center py-1.5 text-xs text-slate-400 hover:text-slate-200 border border-slate-800 rounded-md"
+            aria-label={
+              collapsed
+                ? 'Expand workspace sidebar'
+                : 'Collapse workspace sidebar'
+            }
+            aria-expanded={!collapsed}
+            className="hidden lg:flex w-full items-center justify-center py-2 text-xs text-slate-300 hover:text-slate-100 border border-slate-800 rounded-md"
           >
             {collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           </button>

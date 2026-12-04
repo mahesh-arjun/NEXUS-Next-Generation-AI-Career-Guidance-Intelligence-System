@@ -13,6 +13,7 @@ export type NavigationSection =
 export type AcademicStage =
   | 'Class 10 Completed'
   | 'Class 12 / Intermediate'
+  | 'Polytechnic / Engineering Diploma'
   | 'First-Year Undergraduate'
   | 'Second-Year Undergraduate'
   | 'Third-Year Undergraduate'
