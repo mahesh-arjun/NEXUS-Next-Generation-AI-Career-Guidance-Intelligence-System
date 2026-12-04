@@ -1,6 +1,13 @@
+/**
+ * @fileoverview Progress & Competency Analytics module for NEXUS OS.
+ * Visualizes skill proficiency vs. benchmarks, weekly planned vs. completed study hours,
+ * and an auditable decision history derived strictly from stored state.
+ */
+
 'use client';
 
 import React from 'react';
+import { ENGINE_CONSTANTS } from '@/lib/nexus-config';
 import { NexusAppState } from '@/lib/nexus-types';
 import {
   calculateCareerReadiness,
@@ -16,6 +23,12 @@ export interface ProgressAnalyticsModuleProps {
   onLogDailyStudy: (day: string, completedHours: number) => void;
 }
 
+/**
+ * Renders competency gap progress bars, weekly study execution bars, and decision history.
+ *
+ * @param props - ProgressAnalyticsModuleProps.
+ * @returns ProgressAnalyticsModule JSX element.
+ */
 export function ProgressAnalyticsModule({
   state,
   onLogDailyStudy,
@@ -161,7 +174,7 @@ export function ProgressAnalyticsModule({
 
           <div className="grid grid-cols-7 gap-2.5 pt-2 items-end h-48">
             {weeklyActivityHours.map((item) => {
-              const maxH = 4;
+              const maxH = ENGINE_CONSTANTS.ANALYTICS_MAX_DAILY_CHART_HOURS;
               const plannedPct = Math.min(100, (item.plannedHours / maxH) * 100);
               const completedPct = Math.min(
                 100,
@@ -200,7 +213,12 @@ export function ProgressAnalyticsModule({
                     onClick={() =>
                       onLogDailyStudy(
                         item.day,
-                        Number((item.completedHours + 0.5).toFixed(1))
+                        Number(
+                          (
+                            item.completedHours +
+                            ENGINE_CONSTANTS.DAILY_STUDY_LOG_INCREMENT
+                          ).toFixed(1)
+                        )
                       )
                     }
                     className="px-2 py-0.5 text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-100 rounded border border-slate-700"

@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Shared accessibility and problem-statement alignment primitives:
+ * ProblemSolverBanner (explaining the Indian student challenge solved by each screen)
+ * and AccessibleProgressBar (WCAG AA compliant progress indicator).
+ */
+
 'use client';
 
 import React from 'react';

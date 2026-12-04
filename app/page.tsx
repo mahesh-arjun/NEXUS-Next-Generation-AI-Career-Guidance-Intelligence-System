@@ -1,27 +1,15 @@
+/**
+ * @fileoverview Main workspace layout and module router for NEXUS OS.
+ * Delegates state lifecycle, persistence, offline detection, and race-safe API calls
+ * to the useNexusState custom hook.
+ */
+
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Menu } from 'lucide-react';
-import {
-  AssessmentResponses,
-  NavigationSection,
-  NexusAppState,
-  RoadmapMilestone,
-  StudentProfile,
-} from '@/lib/nexus-types';
-import { INITIAL_DEMO_STATE } from '@/lib/nexus-demo-data';
-import { APP_CONFIG } from '@/lib/nexus-config';
-import {
-  calculateCareerReadiness,
-  recalculateRoadmapForCareer,
-} from '@/lib/nexus-engine';
-import {
-  requestAgentChat,
-  requestCareerDiscovery,
-  requestOpportunityGrounding,
-  requestProjectGeneration,
-  requestRoadmapRecalculation,
-} from '@/lib/nexus-service';
+import { NavigationSection } from '@/lib/nexus-types';
+import { useNexusState } from '@/hooks/use-nexus-state';
 import { NexusSidebar } from '@/components/nexus-sidebar';
 import { OverviewDashboard } from '@/components/nexus-overview';
 import { CareerDiscoveryModule } from '@/components/nexus-discovery';
@@ -33,405 +21,47 @@ import { CareerSimulatorModule } from '@/components/nexus-simulator';
 import { ProgressAnalyticsModule } from '@/components/nexus-analytics';
 import { AICareerAgentModule } from '@/components/nexus-agent';
 import { SettingsAndMemoryModule } from '@/components/nexus-settings';
+import { NexusErrorBoundary } from '@/components/nexus-error-boundary';
 
+/**
+ * Root NEXUS Career Intelligence OS application page.
+ *
+ * @returns Full-viewport responsive workspace shell and active feature module.
+ */
 export default function NexusAppPage() {
-  const [state, setState] = useState<NexusAppState>(INITIAL_DEMO_STATE);
-  const [hydrated, setHydrated] = useState(false);
   const [activeSection, setActiveSection] =
     useState<NavigationSection>('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [groundingResult, setGroundingResult] = useState<{
-    source: string;
-    summary: string;
-    groundedLinks: { uri: string; title: string }[];
-    verifiedAt: string;
-  } | null>(null);
 
-  // Load persisted state from localStorage on mount
-  useEffect(() => {
-    queueMicrotask(() => {
-      try {
-        const raw = window.localStorage.getItem(APP_CONFIG.STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as NexusAppState;
-          if (parsed && parsed.profile && Array.isArray(parsed.roadmap)) {
-            setState(parsed);
-          }
-        }
-      } catch {
-        // Fallback to clean demo state on corrupted localStorage
-      } finally {
-        setHydrated(true);
-      }
-    });
-  }, []);
-
-  // Persist state changes
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(
-        APP_CONFIG.STORAGE_KEY,
-        JSON.stringify(state)
-      );
-    } catch {
-      // Ignore quota errors
-    }
-  }, [state, hydrated]);
-
-  const readiness = calculateCareerReadiness(state.profile, state.roadmap);
-
-  const handleToggleMilestone = (milestoneId: string) => {
-    setState((prev) => {
-      const nextRoadmap = prev.roadmap.map((m) => {
-        if (m.id !== milestoneId) return m;
-        const nextStatus: RoadmapMilestone['status'] =
-          m.status === 'Completed'
-            ? 'Not Started'
-            : m.status === 'In Progress'
-              ? 'Completed'
-              : 'In Progress';
-        return { ...m, status: nextStatus };
-      });
-      return {
-        ...prev,
-        roadmap: nextRoadmap,
-        decisionHistory: [
-          {
-            timestamp: new Date().toISOString().split('T')[0],
-            action: `Updated Milestone Status (${milestoneId})`,
-            rationale: 'Milestone progress toggled by student.',
-          },
-          ...prev.decisionHistory,
-        ],
-      };
-    });
-  };
-
-  const handleUpdateMilestoneStatus = (
-    id: string,
-    status: RoadmapMilestone['status']
-  ) => {
-    setState((prev) => ({
-      ...prev,
-      roadmap: prev.roadmap.map((m) => (m.id === id ? { ...m, status } : m)),
-      decisionHistory: [
-        {
-          timestamp: new Date().toISOString().split('T')[0],
-          action: `Milestone Set to ${status}`,
-          rationale: `Updated milestone ${id} status in Roadmap timeline.`,
-        },
-        ...prev.decisionHistory,
-      ],
-    }));
-  };
-
-  const handleAddMilestone = (ms: RoadmapMilestone) => {
-    setState((prev) => ({
-      ...prev,
-      roadmap: [...prev.roadmap, ms],
-      decisionHistory: [
-        {
-          timestamp: new Date().toISOString().split('T')[0],
-          action: `Added Custom Milestone: ${ms.title}`,
-          rationale: ms.measurableOutcome,
-        },
-        ...prev.decisionHistory,
-      ],
-    }));
-  };
-
-  const handleSelectTargetCareer = (careerName: string) => {
-    setState((prev) => {
-      const updatedRoadmap = recalculateRoadmapForCareer(
-        prev.roadmap,
-        careerName,
-        prev.profile.dailyStudyHours
-      );
-      return {
-        ...prev,
-        profile: {
-          ...prev.profile,
-          primaryTargetCareer: careerName,
-          lastUpdated: new Date().toISOString(),
-        },
-        roadmap: updatedRoadmap,
-        decisionHistory: [
-          {
-            timestamp: new Date().toISOString().split('T')[0],
-            action: `Target Career Switched to ${careerName}`,
-            rationale:
-              'Recalculated roadmap milestones while preserving previously completed milestones.',
-          },
-          ...prev.decisionHistory,
-        ],
-      };
-    });
-  };
-
-  const handleSaveAssessment = (updated: AssessmentResponses) => {
-    setState((prev) => ({
-      ...prev,
-      assessment: updated,
-    }));
-  };
-
-  const handleRunDiscovery = async (updated: AssessmentResponses) => {
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestCareerDiscovery(state.profile, updated);
-    if (res.ok && res.data?.recommendations) {
-      const recs = res.data.recommendations;
-      setState((prev) => ({
-        ...prev,
-        assessment: updated,
-        careerRecommendations: recs,
-        decisionHistory: [
-          {
-            timestamp: new Date().toISOString().split('T')[0],
-            action: 'Completed Multi-Step Career Discovery Assessment',
-            rationale: `Generated ${recs.length} tailored pathways (${res.source}).`,
-          },
-          ...prev.decisionHistory,
-        ],
-      }));
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
-
-  const handleRecalculateRoadmapAI = async () => {
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestRoadmapRecalculation(state.profile, state.roadmap);
-    if (res.ok && res.data?.roadmap) {
-      const nextRoadmap = res.data.roadmap;
-      setState((prev) => ({
-        ...prev,
-        roadmap: nextRoadmap,
-      }));
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
-
-  const handleUpdateSkillProficiency = (skillId: string, newLevel: number) => {
-    setState((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        skills: prev.profile.skills.map((s) =>
-          s.id === skillId ? { ...s, currentLevel: newLevel } : s
-        ),
-      },
-    }));
-  };
-
-  const handleGenerateProject = async (
-    difficulty: 'Beginner' | 'Intermediate' | 'Advanced',
-    focusSkill: string
-  ) => {
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestProjectGeneration(
-      state.profile,
-      difficulty,
-      focusSkill
-    );
-    if (res.ok && res.data?.project) {
-      const newProj = res.data.project;
-      setState((prev) => ({
-        ...prev,
-        projects: [newProj, ...prev.projects],
-        decisionHistory: [
-          {
-            timestamp: new Date().toISOString().split('T')[0],
-            action: `Generated Project Spec: ${newProj.title}`,
-            rationale: `${difficulty} project targeting ${focusSkill}`,
-          },
-          ...prev.decisionHistory,
-        ],
-      }));
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
-
-  const handleToggleProjectStep = (projectId: string, stepIndex: number) => {
-    setState((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) => {
-        if (p.id !== projectId) return p;
-        const updatedMilestones = p.developmentMilestones.map((m, i) =>
-          i === stepIndex ? { ...m, completed: !m.completed } : m
-        );
-        const allDone = updatedMilestones.every((m) => m.completed);
-        const anyDone = updatedMilestones.some((m) => m.completed);
-        return {
-          ...p,
-          developmentMilestones: updatedMilestones,
-          status: allDone
-            ? 'Completed'
-            : anyDone
-              ? 'In Progress'
-              : 'Recommended',
-        };
-      }),
-    }));
-  };
-
-  const handleToggleBookmarkOpportunity = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      opportunities: prev.opportunities.map((o) =>
-        o.id === id ? { ...o, bookmarked: !o.bookmarked } : o
-      ),
-    }));
-  };
-
-  const handleRunLiveGrounding = async (query: string) => {
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestOpportunityGrounding(state.profile, query);
-    if (res.ok && res.data) {
-      setGroundingResult(res.data);
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
-
-  const handleLogDailyStudy = (day: string, completedHours: number) => {
-    setState((prev) => ({
-      ...prev,
-      weeklyActivityHours: prev.weeklyActivityHours.map((d) =>
-        d.day === day ? { ...d, completedHours } : d
-      ),
-    }));
-  };
-
-  const handleSendAgentMessage = async (msgText: string) => {
-    const studentMsg = {
-      id: `msg-user-${Date.now()}`,
-      role: 'student' as const,
-      timestamp: new Date().toISOString(),
-      content: msgText,
-    };
-
-    setState((prev) => ({
-      ...prev,
-      chatHistory: [...prev.chatHistory, studentMsg],
-    }));
-
-    setIsBusy(true);
-    setErrorBanner(null);
-    const res = await requestAgentChat(msgText, state.profile, state.roadmap);
-    if (res.ok && res.data?.reply) {
-      const reply = res.data.reply;
-      setState((prev) => ({
-        ...prev,
-        chatHistory: [...prev.chatHistory, reply],
-      }));
-    } else if (res.error) {
-      setErrorBanner(res.error);
-    }
-    setIsBusy(false);
-  };
-
-  const handleAcceptAgentProposal = (msgId: string) => {
-    const targetMsg = state.chatHistory.find((m) => m.id === msgId);
-    const proposal = targetMsg?.pendingProfileProposal;
-    if (!proposal || proposal.applied) return;
-
-    setState((prev) => {
-      const updatedProfile = { ...prev.profile };
-      let updatedRoadmap = [...prev.roadmap];
-
-      if (proposal.field === 'primaryTargetCareer') {
-        updatedProfile.primaryTargetCareer = proposal.newValue;
-        updatedRoadmap = recalculateRoadmapForCareer(
-          prev.roadmap,
-          proposal.newValue,
-          prev.profile.dailyStudyHours
-        );
-      } else if (proposal.field === 'dailyStudyHours') {
-        const hrs = Math.max(0.5, Number(proposal.newValue) || 2);
-        updatedProfile.dailyStudyHours = hrs;
-        updatedRoadmap = recalculateRoadmapForCareer(
-          prev.roadmap,
-          prev.profile.primaryTargetCareer,
-          hrs
-        );
-      }
-
-      return {
-        ...prev,
-        profile: updatedProfile,
-        roadmap: updatedRoadmap,
-        chatHistory: prev.chatHistory.map((m) =>
-          m.id === msgId && m.pendingProfileProposal
-            ? {
-                ...m,
-                pendingProfileProposal: {
-                  ...m.pendingProfileProposal,
-                  applied: true,
-                },
-              }
-            : m
-        ),
-        decisionHistory: [
-          {
-            timestamp: new Date().toISOString().split('T')[0],
-            action: `Approved AI Proposal: ${proposal.description}`,
-            rationale: `Updated ${proposal.field} to ${proposal.newValue}`,
-          },
-          ...prev.decisionHistory,
-        ],
-      };
-    });
-  };
-
-  const handleUpdateProfile = (updated: StudentProfile) => {
-    setState((prev) => {
-      const recalc = recalculateRoadmapForCareer(
-        prev.roadmap,
-        updated.primaryTargetCareer,
-        updated.dailyStudyHours
-      );
-      return {
-        ...prev,
-        profile: updated,
-        roadmap: recalc,
-        decisionHistory: [
-          {
-            timestamp: new Date().toISOString().split('T')[0],
-            action: `Updated Student Profile (${updated.name})`,
-            rationale: `Target: ${updated.primaryTargetCareer}, Study Pace: ${updated.dailyStudyHours}h/day`,
-          },
-          ...prev.decisionHistory,
-        ],
-      };
-    });
-  };
-
-  const handleResetToDemo = () => {
-    window.localStorage.setItem(
-      APP_CONFIG.STORAGE_KEY,
-      JSON.stringify(INITIAL_DEMO_STATE)
-    );
-    setState(INITIAL_DEMO_STATE);
-  };
-
-  const handleClearCustomData = () => {
-    window.localStorage.removeItem(APP_CONFIG.STORAGE_KEY);
-    setState(INITIAL_DEMO_STATE);
-  };
+  const {
+    state,
+    readiness,
+    isBusy,
+    isOffline,
+    errorBanner,
+    setErrorBanner,
+    groundingResult,
+    handleToggleMilestone,
+    handleUpdateMilestoneStatus,
+    handleAddMilestone,
+    handleSelectTargetCareer,
+    handleSaveAssessment,
+    handleRunDiscovery,
+    handleRecalculateRoadmapAI,
+    handleUpdateSkillProficiency,
+    handleGenerateProject,
+    handleToggleProjectStep,
+    handleToggleBookmarkOpportunity,
+    handleRunLiveGrounding,
+    handleLogDailyStudy,
+    handleSendAgentMessage,
+    handleAcceptAgentProposal,
+    handleUpdateProfile,
+    handleImportStateJSON,
+    handleResetToDemo,
+    handleClearCustomData,
+  } = useNexusState();
 
   return (
     <div className="min-h-screen flex bg-[#080C16] text-slate-100">
@@ -454,9 +84,7 @@ export default function NexusAppPage() {
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Strict 3-Zone Top Bar Contract */}
         <header className="h-16 px-4 sm:px-6 border-b border-slate-800/80 bg-[#0B101E] flex items-center justify-between gap-8 shrink-0">
-          {/* Zone 1: Brand */}
           <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
@@ -474,7 +102,6 @@ export default function NexusAppPage() {
             </span>
           </div>
 
-          {/* Zone 2: 5 Concise Single-Line Navigation Links */}
           <nav
             aria-label="Quick Stage Navigation"
             className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-300"
@@ -504,7 +131,6 @@ export default function NexusAppPage() {
             ))}
           </nav>
 
-          {/* Zone 3: 1 Primary Action */}
           <div className="flex items-center shrink-0">
             <button
               type="button"
@@ -517,11 +143,20 @@ export default function NexusAppPage() {
           </div>
         </header>
 
-        {/* Main Workspace Canvas */}
         <main
           id="nexus-main-workspace"
           className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-4"
         >
+          {isOffline && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-3.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200"
+            >
+              Offline Mode Active: Your profile, roadmap, and local career intelligence remain available and saved in browser memory.
+            </div>
+          )}
+
           {errorBanner && (
             <div
               role="alert"
@@ -539,100 +174,103 @@ export default function NexusAppPage() {
             </div>
           )}
 
-          {activeSection === 'overview' && (
-            <OverviewDashboard
-              state={state}
-              onNavigate={setActiveSection}
-              onToggleMilestone={handleToggleMilestone}
-              onQuickAskAgent={handleSendAgentMessage}
-              isAgentBusy={isBusy}
-            />
-          )}
+          <NexusErrorBoundary onResetWorkspace={() => setActiveSection('overview')}>
+            {activeSection === 'overview' && (
+              <OverviewDashboard
+                state={state}
+                onNavigate={setActiveSection}
+                onToggleMilestone={handleToggleMilestone}
+                onQuickAskAgent={handleSendAgentMessage}
+                isAgentBusy={isBusy}
+              />
+            )}
 
-          {activeSection === 'discovery' && (
-            <CareerDiscoveryModule
-              profile={state.profile}
-              assessment={state.assessment}
-              recommendations={state.careerRecommendations}
-              onSaveAssessment={handleSaveAssessment}
-              onRunDiscovery={handleRunDiscovery}
-              onSelectTargetCareer={handleSelectTargetCareer}
-              isDiscovering={isBusy}
-            />
-          )}
+            {activeSection === 'discovery' && (
+              <CareerDiscoveryModule
+                profile={state.profile}
+                assessment={state.assessment}
+                recommendations={state.careerRecommendations}
+                onSaveAssessment={handleSaveAssessment}
+                onRunDiscovery={handleRunDiscovery}
+                onSelectTargetCareer={handleSelectTargetCareer}
+                isDiscovering={isBusy}
+              />
+            )}
 
-          {activeSection === 'roadmap' && (
-            <RoadmapIntelligenceModule
-              profile={state.profile}
-              roadmap={state.roadmap}
-              onUpdateMilestoneStatus={handleUpdateMilestoneStatus}
-              onAddMilestone={handleAddMilestone}
-              onSwitchCareerTarget={handleSelectTargetCareer}
-              onRecalculateWithAI={handleRecalculateRoadmapAI}
-              isRecalculating={isBusy}
-            />
-          )}
+            {activeSection === 'roadmap' && (
+              <RoadmapIntelligenceModule
+                profile={state.profile}
+                roadmap={state.roadmap}
+                onUpdateMilestoneStatus={handleUpdateMilestoneStatus}
+                onAddMilestone={handleAddMilestone}
+                onSwitchCareerTarget={handleSelectTargetCareer}
+                onRecalculateWithAI={handleRecalculateRoadmapAI}
+                isRecalculating={isBusy}
+              />
+            )}
 
-          {activeSection === 'learning' && (
-            <LearningIntelligenceModule
-              profile={state.profile}
-              onUpdateSkillProficiency={handleUpdateSkillProficiency}
-            />
-          )}
+            {activeSection === 'learning' && (
+              <LearningIntelligenceModule
+                profile={state.profile}
+                onUpdateSkillProficiency={handleUpdateSkillProficiency}
+              />
+            )}
 
-          {activeSection === 'projects' && (
-            <ProjectStudioModule
-              profile={state.profile}
-              projects={state.projects}
-              onGenerateProject={handleGenerateProject}
-              onToggleProjectStep={handleToggleProjectStep}
-              isGenerating={isBusy}
-            />
-          )}
+            {activeSection === 'projects' && (
+              <ProjectStudioModule
+                profile={state.profile}
+                projects={state.projects}
+                onGenerateProject={handleGenerateProject}
+                onToggleProjectStep={handleToggleProjectStep}
+                isGenerating={isBusy}
+              />
+            )}
 
-          {activeSection === 'opportunities' && (
-            <OpportunityRadarModule
-              profile={state.profile}
-              opportunities={state.opportunities}
-              onToggleBookmark={handleToggleBookmarkOpportunity}
-              onRunLiveGrounding={handleRunLiveGrounding}
-              groundingResult={groundingResult}
-              isGrounding={isBusy}
-            />
-          )}
+            {activeSection === 'opportunities' && (
+              <OpportunityRadarModule
+                profile={state.profile}
+                opportunities={state.opportunities}
+                onToggleBookmark={handleToggleBookmarkOpportunity}
+                onRunLiveGrounding={handleRunLiveGrounding}
+                groundingResult={groundingResult}
+                isGrounding={isBusy}
+              />
+            )}
 
-          {activeSection === 'simulator' && (
-            <CareerSimulatorModule
-              profile={state.profile}
-              onSelectSimulatedTarget={handleSelectTargetCareer}
-            />
-          )}
+            {activeSection === 'simulator' && (
+              <CareerSimulatorModule
+                profile={state.profile}
+                onSelectSimulatedTarget={handleSelectTargetCareer}
+              />
+            )}
 
-          {activeSection === 'analytics' && (
-            <ProgressAnalyticsModule
-              state={state}
-              onLogDailyStudy={handleLogDailyStudy}
-            />
-          )}
+            {activeSection === 'analytics' && (
+              <ProgressAnalyticsModule
+                state={state}
+                onLogDailyStudy={handleLogDailyStudy}
+              />
+            )}
 
-          {activeSection === 'agent' && (
-            <AICareerAgentModule
-              profile={state.profile}
-              chatHistory={state.chatHistory}
-              onSendMessage={handleSendAgentMessage}
-              onAcceptProposal={handleAcceptAgentProposal}
-              isBusy={isBusy}
-            />
-          )}
+            {activeSection === 'agent' && (
+              <AICareerAgentModule
+                profile={state.profile}
+                chatHistory={state.chatHistory}
+                onSendMessage={handleSendAgentMessage}
+                onAcceptProposal={handleAcceptAgentProposal}
+                isBusy={isBusy}
+              />
+            )}
 
-          {activeSection === 'settings' && (
-            <SettingsAndMemoryModule
-              state={state}
-              onUpdateProfile={handleUpdateProfile}
-              onResetToDemo={handleResetToDemo}
-              onClearCustomData={handleClearCustomData}
-            />
-          )}
+            {activeSection === 'settings' && (
+              <SettingsAndMemoryModule
+                state={state}
+                onUpdateProfile={handleUpdateProfile}
+                onImportStateJSON={handleImportStateJSON}
+                onResetToDemo={handleResetToDemo}
+                onClearCustomData={handleClearCustomData}
+              />
+            )}
+          </NexusErrorBoundary>
         </main>
       </div>
     </div>

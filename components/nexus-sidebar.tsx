@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Primary workspace navigation sidebar for NEXUS OS.
+ * Provides accessible keyboard navigation across all 10 intelligence modules
+ * and displays live student readiness telemetry.
+ */
+
 'use client';
 
 import React from 'react';
@@ -46,6 +52,12 @@ export interface NexusSidebarProps {
   readinessScore: number;
 }
 
+/**
+ * Renders the collapsible desktop and slide-over mobile workspace navigation sidebar.
+ *
+ * @param props - NexusSidebarProps.
+ * @returns Sidebar navigation JSX element.
+ */
 export function NexusSidebar({
   activeSection,
   onSelectSection,

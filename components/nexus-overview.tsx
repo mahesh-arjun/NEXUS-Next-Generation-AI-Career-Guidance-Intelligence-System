@@ -1,7 +1,13 @@
+/**
+ * @fileoverview Overview Command Center dashboard for NEXUS OS.
+ * Displays the 8-stage career pipeline, quick AI command bar, readiness KPIs,
+ * weekly intelligence briefing, active milestones, skill-gap summary, and India benchmarks.
+ */
+
 'use client';
 
-import React, { useState } from 'react';
-import { ArrowRight, Bot, Send } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowRight, Bot, FileDown, Send } from 'lucide-react';
 import {
   NavigationSection,
   NexusAppState,
@@ -10,16 +16,15 @@ import {
 import {
   calculateCareerReadiness,
   computeSkillGapAnalysis,
+  formatCareerDossierMarkdown,
   generateWeeklyBriefing,
 } from '@/lib/nexus-engine';
-import {
-  INDIA_ACADEMIC_PATHWAY_MATRIX,
-  INDIA_REGIONAL_HUBS,
-} from '@/lib/nexus-config';
+import { ENGINE_CONSTANTS } from '@/lib/nexus-config';
 import {
   AccessibleProgressBar,
   ProblemSolverBanner,
 } from './nexus-problem-banner';
+import { IndiaAcademicAndRegionalBenchmarks } from './nexus-india-benchmarks';
 
 export interface OverviewDashboardProps {
   state: NexusAppState;
@@ -29,6 +34,12 @@ export interface OverviewDashboardProps {
   isAgentBusy: boolean;
 }
 
+/**
+ * Renders the primary NEXUS Overview Command Center.
+ *
+ * @param props - OverviewDashboardProps containing application state and navigation callbacks.
+ * @returns Overview dashboard JSX element.
+ */
 export function OverviewDashboard({
   state,
   onNavigate,
@@ -39,9 +50,33 @@ export function OverviewDashboard({
   const [commandInput, setCommandInput] = useState('');
   const { profile, roadmap, projects, opportunities } = state;
 
-  const readiness = calculateCareerReadiness(profile, roadmap);
-  const skillGaps = computeSkillGapAnalysis(profile);
-  const weeklyBriefing = generateWeeklyBriefing(profile, roadmap, opportunities);
+  const readiness = useMemo(
+    () => calculateCareerReadiness(profile, roadmap),
+    [profile, roadmap]
+  );
+  const skillGaps = useMemo(
+    () => computeSkillGapAnalysis(profile),
+    [profile]
+  );
+  const weeklyBriefing = useMemo(
+    () => generateWeeklyBriefing(profile, roadmap, opportunities),
+    [profile, roadmap, opportunities]
+  );
+
+  const handleDownloadDossier = () => {
+    const markdown = formatCareerDossierMarkdown(state);
+    const dataUri =
+      'data:text/markdown;charset=utf-8,' + encodeURIComponent(markdown);
+    const link = document.createElement('a');
+    link.setAttribute('href', dataUri);
+    link.setAttribute(
+      'download',
+      `nexus_career_dossier_${profile.name.replace(/\s+/g, '_')}.md`
+    );
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
 
   const handleCommandSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +91,6 @@ export function OverviewDashboard({
     <div className="space-y-6">
       <ProblemSolverBanner section="overview" />
 
-      {/* Continuous Journey Pipeline Banner */}
       <section
         aria-label="Student Career Operating System Summary"
         className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90"
@@ -93,6 +127,15 @@ export function OverviewDashboard({
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
+              onClick={handleDownloadDossier}
+              aria-label="Download Student Career Dossier as Markdown"
+              className="px-3.5 py-2.5 text-xs font-medium text-cyan-300 bg-[#080C16] hover:bg-slate-800 border border-cyan-500/40 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Export Career Dossier (.md)</span>
+            </button>
+            <button
+              type="button"
               onClick={() => onNavigate('discovery')}
               aria-label="Run Career Discovery Assessment"
               className="px-4 py-2.5 text-xs font-medium text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
@@ -110,7 +153,6 @@ export function OverviewDashboard({
           </div>
         </div>
 
-        {/* Continuous 8-Stage Journey */}
         <div
           role="navigation"
           aria-label="8-Stage Career Clarity Pipeline"
@@ -176,7 +218,6 @@ export function OverviewDashboard({
         </div>
       </section>
 
-      {/* Prominent AI Command Interface */}
       <form
         onSubmit={handleCommandSubmit}
         aria-label="Quick AI Command Bar"
@@ -210,7 +251,6 @@ export function OverviewDashboard({
         </button>
       </form>
 
-      {/* Primary KPI Grid — Tabular Numerals */}
       <section
         aria-label="Key Career Readiness Metrics"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
@@ -259,7 +299,7 @@ export function OverviewDashboard({
               {profile.dailyStudyHours}h/day
             </span>
             <span className="text-xs text-slate-300 font-mono tabular-nums">
-              {profile.dailyStudyHours * 7}h/week
+              {profile.dailyStudyHours * ENGINE_CONSTANTS.DAYS_PER_WEEK}h/week
             </span>
           </div>
           <p className="mt-2 text-xs text-slate-300">
@@ -290,9 +330,7 @@ export function OverviewDashboard({
         </div>
       </section>
 
-      {/* Main Two-Column Intelligence Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left 7 Cols: Weekly Intelligence Briefing & Active Milestones */}
         <div className="lg:col-span-7 space-y-6 flex flex-col justify-between">
           <section
             aria-label="Weekly Career Intelligence Briefing"
@@ -368,7 +406,6 @@ export function OverviewDashboard({
             </div>
           </section>
 
-          {/* Interactive Roadmap Quick-Toggle */}
           <section
             aria-label="Active Roadmap Milestones"
             className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/80 space-y-3"
@@ -425,7 +462,6 @@ export function OverviewDashboard({
           </section>
         </div>
 
-        {/* Right 5 Cols: Skill-Gap Snapshot & Recommended Projects */}
         <div className="lg:col-span-5 space-y-6 flex flex-col justify-between">
           <section
             aria-label="Skill-Gap Telemetry Overview"
@@ -528,70 +564,7 @@ export function OverviewDashboard({
         </div>
       </div>
 
-      {/* India Academic Entrance Matrix & Regional Tech Hubs */}
-      <section
-        aria-label="India Academic Pathways and Regional Career Benchmarks"
-        className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90 space-y-5"
-      >
-        <div>
-          <div className="text-xs text-cyan-300 font-medium">
-            India Academic & Industry Alignment · Class 10 / 12 / Diploma / B.Tech / Fresher
-          </div>
-          <h2
-            className="text-lg font-bold text-slate-100 mt-0.5"
-            style={{ fontFamily: 'var(--font-display), sans-serif' }}
-          >
-            Indian Entrance Exams, Institutional Pathways & Regional Job Market Benchmarks (INR)
-          </h2>
-          <p className="text-xs text-slate-300 mt-0.5">
-            Maps how Indian students transition across academic milestones into regional R&D and technology hubs. All INR compensation ranges are indicative market estimates, not guaranteed outcomes.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {INDIA_ACADEMIC_PATHWAY_MATRIX.map((item) => (
-            <div
-              key={item.stage}
-              className="p-4 rounded-lg bg-[#080C16] border border-slate-800 space-y-2 text-xs"
-            >
-              <div className="font-semibold text-cyan-300">{item.stage}</div>
-              <div>
-                <strong className="text-slate-200">Key Entrance / Qualifying Exams:</strong>{' '}
-                <span className="text-slate-300">{item.exams.join(' · ')}</span>
-              </div>
-              <div>
-                <strong className="text-slate-200">Target Institutions:</strong>{' '}
-                <span className="text-slate-300">
-                  {item.collegesAndInstitutions.join(' · ')}
-                </span>
-              </div>
-              <p className="text-slate-300 pt-1 border-t border-slate-800/80">
-                {item.strategicOutcome}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2">
-          {INDIA_REGIONAL_HUBS.map((hub) => (
-            <div
-              key={hub.city}
-              className="p-3.5 rounded-lg bg-[#080C16] border border-slate-800 space-y-1.5 text-xs"
-            >
-              <div className="font-semibold text-slate-100">{hub.city}</div>
-              <div className="font-mono text-amber-300 text-[11px]">
-                Fresher Range: {hub.typicalFresherRangeINR}
-              </div>
-              <div className="text-slate-300 text-[11px]">
-                {hub.keyDomains.join(' · ')}
-              </div>
-              <div className="text-slate-400 text-[11px]">
-                Hubs: {hub.majorInstitutionsAndParks}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <IndiaAcademicAndRegionalBenchmarks />
     </div>
   );
 }

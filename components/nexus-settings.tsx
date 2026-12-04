@@ -1,9 +1,15 @@
+/**
+ * @fileoverview Student Profile, Adaptive Memory & Privacy controls for NEXUS OS.
+ * Enables full inspection, editing, JSON export, demo reset, and local memory clearing.
+ */
+
 'use client';
 
 import React, { useState } from 'react';
 import { FileDown, RotateCcw, Trash2 } from 'lucide-react';
 import { AcademicStage, NexusAppState, StudentProfile } from '@/lib/nexus-types';
 import { ACADEMIC_STAGES } from '@/lib/nexus-config';
+import { INITIAL_DEMO_STATE } from '@/lib/nexus-demo-data';
 import { sanitizeTextInput } from '@/lib/nexus-security';
 import { ProblemSolverBanner } from './nexus-problem-banner';
 
@@ -12,16 +18,26 @@ export interface SettingsAndMemoryModuleProps {
   onUpdateProfile: (updated: StudentProfile) => void;
   onResetToDemo: () => void;
   onClearCustomData: () => void;
+  onImportStateJSON?: (rawJson: string) => { ok: boolean; message: string };
 }
 
+/**
+ * Renders profile editing form and local browser persistence controls.
+ *
+ * @param props - SettingsAndMemoryModuleProps.
+ * @returns SettingsAndMemoryModule JSX element.
+ */
 export function SettingsAndMemoryModule({
   state,
   onUpdateProfile,
   onResetToDemo,
   onClearCustomData,
+  onImportStateJSON,
 }: SettingsAndMemoryModuleProps) {
   const [form, setForm] = useState<StudentProfile>(state.profile);
   const [statusNotice, setStatusNotice] = useState('');
+  const [importJsonText, setImportJsonText] = useState('');
+  const [showImportPanel, setShowImportPanel] = useState(false);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,6 +75,17 @@ export function SettingsAndMemoryModule({
     setStatusNotice('Exported complete student career memory as JSON.');
   };
 
+  const handleRunImport = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onImportStateJSON) return;
+    const res = onImportStateJSON(importJsonText);
+    setStatusNotice(res.message);
+    if (res.ok) {
+      setImportJsonText('');
+      setShowImportPanel(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <ProblemSolverBanner section="settings" />
@@ -67,7 +94,7 @@ export function SettingsAndMemoryModule({
         <div>
           <div className="text-xs text-cyan-300 font-medium">
             Adaptive Career Memory · Full Student Data Ownership (Inspect, Edit,
-            Export, Reset)
+            Export, Import, Reset)
           </div>
           <h2
             className="text-xl font-bold text-slate-100 mt-1"
@@ -78,7 +105,7 @@ export function SettingsAndMemoryModule({
           <p className="text-xs text-slate-300 mt-0.5">
             NEXUS never collects sensitive government IDs (Aadhaar/PAN) or
             passwords. All data persists locally in your browser with full JSON
-            export.
+            export and schema-validated import.
           </p>
         </div>
 
@@ -94,9 +121,18 @@ export function SettingsAndMemoryModule({
           </button>
           <button
             type="button"
+            aria-expanded={showImportPanel}
+            onClick={() => setShowImportPanel((v) => !v)}
+            aria-label="Toggle import career memory JSON panel"
+            className="px-3.5 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-lg"
+          >
+            Import Memory JSON
+          </button>
+          <button
+            type="button"
             onClick={() => {
               onResetToDemo();
-              setForm(state.profile);
+              setForm(INITIAL_DEMO_STATE.profile);
               setStatusNotice(
                 'Reloaded Aarav Sharma (First-Year ECE) demonstration journey.'
               );
@@ -123,6 +159,36 @@ export function SettingsAndMemoryModule({
           </button>
         </div>
       </div>
+
+      {showImportPanel && (
+        <form
+          onSubmit={handleRunImport}
+          aria-label="Import Student Career Memory JSON"
+          className="p-4 rounded-xl bg-[#0F1626] border border-amber-500/40 space-y-3"
+        >
+          <label
+            htmlFor="import-json-textarea"
+            className="block text-xs font-semibold text-amber-300"
+          >
+            Paste Exported NEXUS Memory JSON (Validated & Sanitized Before Restore)
+          </label>
+          <textarea
+            id="import-json-textarea"
+            rows={4}
+            value={importJsonText}
+            onChange={(e) => setImportJsonText(e.target.value)}
+            placeholder='{"profile": {"name": "Aarav Sharma", "branch": "ECE", ...}}'
+            className="w-full bg-[#080C16] border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-100"
+          />
+          <button
+            type="submit"
+            aria-label="Validate and restore imported JSON memory"
+            className="px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg"
+          >
+            Validate & Restore Memory
+          </button>
+        </form>
+      )}
 
       {statusNotice && (
         <div

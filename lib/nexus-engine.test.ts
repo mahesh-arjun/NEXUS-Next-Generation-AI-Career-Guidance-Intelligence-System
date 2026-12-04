@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Unit and service test suite for NEXUS OS.
+ * Covers utilities, security sanitizers, 10-case AI prompt-injection QA suite,
+ * pure intelligence engine functions, custom state/viewport hooks, JSON import schema validator,
+ * Career Dossier Markdown exporter, and mocked API service calls.
+ */
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -5,6 +12,7 @@ import {
   computeSkillGapAnalysis,
   evaluateCareerDiscoveryLocally,
   filterOpportunities,
+  formatCareerDossierMarkdown,
   generateCustomProjectLocally,
   generateStudySchedule,
   generateWeeklyBriefing,
@@ -19,6 +27,7 @@ import {
   sanitizeNumberInput,
   sanitizeTextInput,
   SlidingWindowRateLimiter,
+  validateAndParseImportedState,
   validateAndSanitizeProfile,
   wrapUntrustedUserInput,
 } from './nexus-security';
@@ -32,6 +41,16 @@ import {
   requestWeeklyBriefing,
 } from './nexus-service';
 import { cn } from './utils';
+import {
+  isMobileViewportWidth,
+  MOBILE_BREAKPOINT_PX,
+} from '../hooks/use-mobile';
+import {
+  applyAgentProposalApproval,
+  applyMilestoneStatusUpdate,
+  applyMilestoneToggle,
+  applyTargetCareerSwitch,
+} from '../hooks/use-nexus-state';
 
 // ============================================================================
 // 1. UTILITY & SECURITY UNIT TESTS (Edge Cases: Empty, Invalid, XSS, Rate Limit)
@@ -544,4 +563,182 @@ test('nexus-service handles empty input validation, mocked success, API 500 fail
   );
   assert.equal(timeoutRes.ok, false);
   assert.ok(timeoutRes.error?.includes('slow network'));
+
+  // 5. Race condition prevention: AbortController cancellation
+  const abortController = new AbortController();
+  const pendingPromise = requestAgentChat(
+    'Stale request to cancel',
+    INITIAL_DEMO_STATE.profile,
+    INITIAL_DEMO_STATE.roadmap,
+    mockSlowFetcher,
+    5_000,
+    abortController.signal
+  );
+  abortController.abort();
+  const abortedRes = await pendingPromise;
+  assert.equal(abortedRes.ok, false);
+  assert.equal(abortedRes.cancelled, true);
+
+  // Pre-aborted signal immediately short-circuits without network call
+  const preAbortedRes = await requestCareerDiscovery(
+    INITIAL_DEMO_STATE.profile,
+    INITIAL_DEMO_STATE.assessment,
+    mockSlowFetcher,
+    5_000,
+    abortController.signal
+  );
+  assert.equal(preAbortedRes.ok, false);
+  assert.equal(preAbortedRes.cancelled, true);
 });
+
+// ============================================================================
+// 4. CUSTOM HOOKS & STATE REDUCER UNIT TESTS (use-mobile, use-nexus-state, huge input)
+// ============================================================================
+
+test('use-mobile breakpoint helper and huge 50,000-character input truncation work deterministically', () => {
+  assert.equal(isMobileViewportWidth(375), true);
+  assert.equal(isMobileViewportWidth(MOBILE_BREAKPOINT_PX - 1), true);
+  assert.equal(isMobileViewportWidth(MOBILE_BREAKPOINT_PX), false);
+  assert.equal(isMobileViewportWidth(1440), false);
+  assert.equal(isMobileViewportWidth(-10), false);
+  assert.equal(isMobileViewportWidth(NaN), false);
+
+  // Huge input (50,000 chars) is safely truncated to max length
+  const hugeInput = 'A'.repeat(50_000);
+  const truncated = sanitizeTextInput(hugeInput, 800);
+  assert.equal(truncated.length, 800);
+});
+
+test('use-nexus-state pure reducers handle milestone toggles, target career switches, and AI proposal approvals', () => {
+  const initial = INITIAL_DEMO_STATE;
+  const firstId = initial.roadmap[0].id; // Initially 'Completed'
+
+  // 1. Cycle Completed -> Not Started -> In Progress -> Completed
+  const s1 = applyMilestoneToggle(initial, firstId);
+  assert.equal(s1.roadmap[0].status, 'Not Started');
+  const s2 = applyMilestoneToggle(s1, firstId);
+  assert.equal(s2.roadmap[0].status, 'In Progress');
+  const s3 = applyMilestoneToggle(s2, firstId);
+  assert.equal(s3.roadmap[0].status, 'Completed');
+
+  // 2. Direct milestone status update
+  const s4 = applyMilestoneStatusUpdate(initial, firstId, 'In Progress');
+  assert.equal(s4.roadmap[0].status, 'In Progress');
+
+  // 3. Target career switch preserves completed milestones
+  const switched = applyTargetCareerSwitch(initial, 'Software Engineer');
+  assert.equal(switched.profile.primaryTargetCareer, 'Software Engineer');
+  assert.equal(
+    switched.roadmap.filter((m) => m.status === 'Completed').length,
+    1
+  );
+
+  // 4. AI Proposal approval for dailyStudyHours and primaryTargetCareer
+  const stateWithProposal: typeof initial = {
+    ...initial,
+    chatHistory: [
+      ...initial.chatHistory,
+      {
+        id: 'msg-prop-hours',
+        role: 'nexus',
+        timestamp: new Date().toISOString(),
+        content: 'Proposing 3.5 hours/day.',
+        pendingProfileProposal: {
+          description: 'Increase study hours to 3.5h/day',
+          field: 'dailyStudyHours',
+          newValue: '3.5',
+          applied: false,
+        },
+      },
+      {
+        id: 'msg-prop-career',
+        role: 'nexus',
+        timestamp: new Date().toISOString(),
+        content: 'Proposing AI/ML Engineer switch.',
+        pendingProfileProposal: {
+          description: 'Switch target to AI/ML Engineer',
+          field: 'primaryTargetCareer',
+          newValue: 'AI/ML Engineer',
+          applied: false,
+        },
+      },
+    ],
+  };
+
+  const afterHoursApproval = applyAgentProposalApproval(
+    stateWithProposal,
+    'msg-prop-hours'
+  );
+  assert.equal(afterHoursApproval.profile.dailyStudyHours, 3.5);
+  assert.equal(
+    afterHoursApproval.chatHistory.find((m) => m.id === 'msg-prop-hours')
+      ?.pendingProfileProposal?.applied,
+    true
+  );
+
+  const afterCareerApproval = applyAgentProposalApproval(
+    afterHoursApproval,
+    'msg-prop-career'
+  );
+  assert.equal(afterCareerApproval.profile.primaryTargetCareer, 'AI/ML Engineer');
+});
+
+test('validateAndParseImportedState rejects malformed JSON and sanitizes XSS in valid imported career memory JSON', () => {
+  // 1. Empty payload rejected
+  const emptyRes = validateAndParseImportedState('   ', INITIAL_DEMO_STATE);
+  assert.equal(emptyRes.valid, false);
+
+  // 2. Malformed JSON rejected
+  const malformedRes = validateAndParseImportedState('{bad json', INITIAL_DEMO_STATE);
+  assert.equal(malformedRes.valid, false);
+  if (!malformedRes.valid) {
+    assert.ok(malformedRes.error.includes('Invalid JSON syntax'));
+  }
+
+  // 3. Array / non-object JSON rejected
+  const arrayRes = validateAndParseImportedState('[1,2,3]', INITIAL_DEMO_STATE);
+  assert.equal(arrayRes.valid, false);
+
+  // 4. Missing profile rejected
+  const noProfileRes = validateAndParseImportedState('{"roadmap": []}', INITIAL_DEMO_STATE);
+  assert.equal(noProfileRes.valid, false);
+
+  // 5. Valid JSON with XSS payload in student name and roadmap milestone title is sanitized cleanly
+  const maliciousClone = {
+    ...INITIAL_DEMO_STATE,
+    profile: {
+      ...INITIAL_DEMO_STATE.profile,
+      name: '<script>alert(1)</script>Rohan Verma',
+    },
+    roadmap: [
+      {
+        ...INITIAL_DEMO_STATE.roadmap[0],
+        title: '<img onerror=alert(1)>Embedded C Mastery',
+      },
+    ],
+  };
+
+  const validRes = validateAndParseImportedState(
+    JSON.stringify(maliciousClone),
+    INITIAL_DEMO_STATE
+  );
+  assert.equal(validRes.valid, true);
+  if (validRes.valid) {
+    assert.ok(!validRes.state.profile.name.includes('<script>'));
+    assert.ok(validRes.state.profile.name.includes('Rohan Verma'));
+    assert.ok(!validRes.state.roadmap[0].title.includes('<img'));
+    assert.ok(validRes.state.roadmap[0].title.includes('Embedded C Mastery'));
+  }
+});
+
+test('formatCareerDossierMarkdown exports structured Markdown with student context, weekly priorities, skill gaps, and milestones', () => {
+  const md = formatCareerDossierMarkdown(INITIAL_DEMO_STATE);
+  assert.ok(md.includes('# NEXUS (CareerSaathi AI) — Student Career Intelligence Dossier'));
+  assert.ok(md.includes('Aarav Sharma'));
+  assert.ok(md.includes('## 1. Student Academic & Career Context'));
+  assert.ok(md.includes('## 2. Top 3 Weekly Priority Actions'));
+  assert.ok(md.includes('## 3. Priority Skill-Gap Audit & NPTEL / Documentation Queries'));
+  assert.ok(md.includes('## 4. Dynamic Career Roadmap Milestones'));
+  assert.ok(md.includes('## 5. Portfolio Capstone Project Specifications'));
+});
+

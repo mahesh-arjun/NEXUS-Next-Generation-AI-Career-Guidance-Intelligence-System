@@ -1,7 +1,14 @@
+/**
+ * @fileoverview Multi-Agent Career Advisory interface for NEXUS OS.
+ * Renders conversation history with epistemic separation (verified facts,
+ * estimates, recommendations) and student confirmation gates for profile proposals.
+ */
+
 'use client';
 
 import React, { useState } from 'react';
 import { Send } from 'lucide-react';
+import { AGENT_QUICK_PROMPTS } from '@/lib/nexus-config';
 import { AgentMessage, StudentProfile } from '@/lib/nexus-types';
 import { ProblemSolverBanner } from './nexus-problem-banner';
 
@@ -13,16 +20,12 @@ export interface AICareerAgentModuleProps {
   isBusy: boolean;
 }
 
-const QUICK_PROMPTS = [
-  'I am confused about my career options in ECE.',
-  'What should I learn next based on my skill gaps?',
-  'I have only 1.5 hours per day during exam month.',
-  'Suggest a practical hardware/software project for my budget.',
-  'Find internships and hackathons for my academic year.',
-  'Compare Embedded Systems Engineer vs Software Engineer.',
-  'What should I accomplish this week?',
-];
-
+/**
+ * Interactive multi-agent career mentoring workspace.
+ *
+ * @param props - AICareerAgentModuleProps.
+ * @returns AICareerAgentModule JSX element.
+ */
 export function AICareerAgentModule({
   profile,
   chatHistory,
@@ -95,7 +98,7 @@ export function AICareerAgentModule({
         aria-label="Suggested career questions"
         className="flex flex-wrap gap-2"
       >
-        {QUICK_PROMPTS.map((q) => (
+        {AGENT_QUICK_PROMPTS.map((q) => (
           <button
             key={q}
             type="button"

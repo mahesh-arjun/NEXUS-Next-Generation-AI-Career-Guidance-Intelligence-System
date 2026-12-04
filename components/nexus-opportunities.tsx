@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Opportunity Radar module for NEXUS OS.
+ * Curates verifiable Indian student competitions, fellowships, scholarships, and internships
+ * with explicit Demonstration Sample badges and live Google Search grounding verification.
+ */
+
 'use client';
 
 import React, { useState } from 'react';
@@ -20,6 +26,12 @@ export interface OpportunityRadarModuleProps {
   isGrounding: boolean;
 }
 
+/**
+ * Renders filterable Indian student opportunities and live search grounding verification.
+ *
+ * @param props - OpportunityRadarModuleProps.
+ * @returns OpportunityRadarModule JSX element.
+ */
 export function OpportunityRadarModule({
   profile,
   opportunities,

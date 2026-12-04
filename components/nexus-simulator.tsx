@@ -1,6 +1,13 @@
+/**
+ * @fileoverview Career What-If Decision Simulator for NEXUS OS.
+ * Dynamically compares time-to-readiness, INR budget feasibility, and risk profiles
+ * across multiple career pathways as study hours and budget constraints change.
+ */
+
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { ENGINE_CONSTANTS } from '@/lib/nexus-config';
 import { StudentProfile } from '@/lib/nexus-types';
 import { simulateCareerPathways } from '@/lib/nexus-engine';
 import { DEMO_PATHWAYS } from '@/lib/nexus-demo-data';
@@ -11,20 +18,32 @@ export interface CareerSimulatorModuleProps {
   onSelectSimulatedTarget: (careerName: string) => void;
 }
 
+/**
+ * Interactive multi-pathway trade-off and constraint simulator.
+ *
+ * @param props - CareerSimulatorModuleProps.
+ * @returns CareerSimulatorModule JSX element.
+ */
 export function CareerSimulatorModule({
   profile,
   onSelectSimulatedTarget,
 }: CareerSimulatorModuleProps) {
   const [simHours, setSimHours] = useState<number>(profile.dailyStudyHours);
   const [simBudget, setSimBudget] = useState<number>(profile.monthlyBudgetINR);
-  const [simMonths, setSimMonths] = useState<number>(12);
+  const [simMonths, setSimMonths] = useState<number>(
+    ENGINE_CONSTANTS.DEFAULT_SIMULATION_MONTHS
+  );
 
-  const simulatedPathways = simulateCareerPathways(
-    DEMO_PATHWAYS,
-    profile,
-    simHours,
-    simBudget,
-    simMonths
+  const simulatedPathways = useMemo(
+    () =>
+      simulateCareerPathways(
+        DEMO_PATHWAYS,
+        profile,
+        simHours,
+        simBudget,
+        simMonths
+      ),
+    [profile, simHours, simBudget, simMonths]
   );
 
   return (

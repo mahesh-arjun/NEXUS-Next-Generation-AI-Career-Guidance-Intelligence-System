@@ -1,7 +1,7 @@
 /**
  * @fileoverview Typed client API service layer for NEXUS OS.
- * Provides timeout-protected, dependency-injectable request wrappers for all
- * backend intelligence actions (/api/nexus).
+ * Provides timeout-protected, AbortSignal-cancellable, dependency-injectable
+ * request wrappers for all backend intelligence actions (/api/nexus).
  */
 
 import { APP_CONFIG } from './nexus-config';
@@ -21,6 +21,7 @@ export interface NexusServiceResult<T> {
   data?: T;
   source?: string;
   error?: string;
+  cancelled?: boolean;
 }
 
 export type FetchFunction = (
@@ -33,25 +34,50 @@ export type FetchFunction = (
 }>;
 
 /**
- * Executes a timeout-bounded POST request to the NEXUS backend API endpoint.
+ * Executes a timeout-bounded, AbortSignal-aware POST request to the NEXUS backend API endpoint.
  *
  * @param payload - Structured JSON body sent to /api/nexus.
  * @param fetcher - Injectable fetch implementation (defaults to globalThis.fetch).
  * @param timeoutMs - Maximum request duration in milliseconds before aborting.
+ * @param signal - Optional AbortSignal to cancel stale in-flight requests and prevent race conditions.
  * @returns Normalized NexusServiceResult object without throwing unhandled exceptions.
  */
 async function postToNexusApi<T>(
   payload: Record<string, unknown>,
   fetcher: FetchFunction = globalThis.fetch as unknown as FetchFunction,
-  timeoutMs: number = APP_CONFIG.DEFAULT_API_TIMEOUT_MS
+  timeoutMs: number = APP_CONFIG.DEFAULT_API_TIMEOUT_MS,
+  signal?: AbortSignal
 ): Promise<NexusServiceResult<T>> {
+  if (signal?.aborted) {
+    return {
+      ok: false,
+      cancelled: true,
+      error: 'Request was cancelled by a newer operation.',
+    };
+  }
+
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  let onAbortHandler: (() => void) | undefined;
 
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => {
       reject(new Error('NETWORK_TIMEOUT'));
     }, timeoutMs);
+
+    if (signal) {
+      onAbortHandler = () => {
+        reject(new Error('REQUEST_ABORTED'));
+      };
+      signal.addEventListener('abort', onAbortHandler, { once: true });
+    }
   });
+
+  const cleanup = () => {
+    if (timeoutId) clearTimeout(timeoutId);
+    if (signal && onAbortHandler) {
+      signal.removeEventListener('abort', onAbortHandler);
+    }
+  };
 
   try {
     const response = await Promise.race([
@@ -59,11 +85,12 @@ async function postToNexusApi<T>(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        signal,
       }),
       timeoutPromise,
     ]);
 
-    if (timeoutId) clearTimeout(timeoutId);
+    cleanup();
 
     const json = await response.json();
 
@@ -81,7 +108,19 @@ async function postToNexusApi<T>(
       source: typeof json.source === 'string' ? json.source : 'nexus-api',
     };
   } catch (err) {
-    if (timeoutId) clearTimeout(timeoutId);
+    cleanup();
+    if (
+      signal?.aborted ||
+      (err instanceof Error &&
+        (err.message === 'REQUEST_ABORTED' || err.name === 'AbortError'))
+    ) {
+      return {
+        ok: false,
+        cancelled: true,
+        error: 'Request was cancelled by a newer operation.',
+      };
+    }
+
     const isTimeout =
       err instanceof Error && err.message === 'NETWORK_TIMEOUT';
     return {
@@ -101,6 +140,7 @@ async function postToNexusApi<T>(
  * @param roadmap - Current roadmap milestones.
  * @param fetcher - Optional mock fetch implementation for unit testing.
  * @param timeoutMs - Optional custom timeout in milliseconds.
+ * @param signal - Optional AbortSignal for race-condition cancellation.
  * @returns Service result containing the structured AgentMessage reply.
  */
 export async function requestAgentChat(
@@ -108,7 +148,8 @@ export async function requestAgentChat(
   profile: StudentProfile,
   roadmap: RoadmapMilestone[],
   fetcher?: FetchFunction,
-  timeoutMs?: number
+  timeoutMs?: number,
+  signal?: AbortSignal
 ): Promise<NexusServiceResult<{ reply: AgentMessage }>> {
   const cleanMessage = sanitizeTextInput(message);
   if (!cleanMessage) {
@@ -126,7 +167,8 @@ export async function requestAgentChat(
       roadmap,
     },
     fetcher,
-    timeoutMs
+    timeoutMs,
+    signal
   );
 }
 
@@ -137,13 +179,15 @@ export async function requestAgentChat(
  * @param assessment - Completed multi-step discovery questionnaire responses.
  * @param fetcher - Optional mock fetch implementation.
  * @param timeoutMs - Optional custom timeout in milliseconds.
+ * @param signal - Optional AbortSignal for race-condition cancellation.
  * @returns Service result containing ranked CareerRecommendation items.
  */
 export async function requestCareerDiscovery(
   profile: StudentProfile,
   assessment: AssessmentResponses,
   fetcher?: FetchFunction,
-  timeoutMs?: number
+  timeoutMs?: number,
+  signal?: AbortSignal
 ): Promise<NexusServiceResult<{ recommendations: CareerRecommendation[] }>> {
   return postToNexusApi<{ recommendations: CareerRecommendation[] }>(
     {
@@ -152,7 +196,8 @@ export async function requestCareerDiscovery(
       assessment,
     },
     fetcher,
-    timeoutMs
+    timeoutMs,
+    signal
   );
 }
 
@@ -163,13 +208,15 @@ export async function requestCareerDiscovery(
  * @param roadmap - Existing roadmap milestones (completed milestones are preserved).
  * @param fetcher - Optional mock fetch implementation.
  * @param timeoutMs - Optional custom timeout in milliseconds.
+ * @param signal - Optional AbortSignal for race-condition cancellation.
  * @returns Service result containing updated RoadmapMilestone array.
  */
 export async function requestRoadmapRecalculation(
   profile: StudentProfile,
   roadmap: RoadmapMilestone[],
   fetcher?: FetchFunction,
-  timeoutMs?: number
+  timeoutMs?: number,
+  signal?: AbortSignal
 ): Promise<NexusServiceResult<{ roadmap: RoadmapMilestone[] }>> {
   return postToNexusApi<{ roadmap: RoadmapMilestone[] }>(
     {
@@ -178,7 +225,8 @@ export async function requestRoadmapRecalculation(
       roadmap,
     },
     fetcher,
-    timeoutMs
+    timeoutMs,
+    signal
   );
 }
 
@@ -190,6 +238,7 @@ export async function requestRoadmapRecalculation(
  * @param focusSkill - Target technical skill to verify through the project.
  * @param fetcher - Optional mock fetch implementation.
  * @param timeoutMs - Optional custom timeout in milliseconds.
+ * @param signal - Optional AbortSignal for race-condition cancellation.
  * @returns Service result containing the generated ProjectSpecification.
  */
 export async function requestProjectGeneration(
@@ -197,7 +246,8 @@ export async function requestProjectGeneration(
   difficulty: 'Beginner' | 'Intermediate' | 'Advanced',
   focusSkill: string,
   fetcher?: FetchFunction,
-  timeoutMs?: number
+  timeoutMs?: number,
+  signal?: AbortSignal
 ): Promise<NexusServiceResult<{ project: ProjectSpecification }>> {
   const cleanSkill = sanitizeTextInput(focusSkill, 100);
   if (!cleanSkill) {
@@ -211,7 +261,8 @@ export async function requestProjectGeneration(
       projectParams: { difficulty, focusSkill: cleanSkill },
     },
     fetcher,
-    timeoutMs
+    timeoutMs,
+    signal
   );
 }
 
@@ -222,13 +273,15 @@ export async function requestProjectGeneration(
  * @param opportunityQuery - Search query for hackathons, fellowships, or internships.
  * @param fetcher - Optional mock fetch implementation.
  * @param timeoutMs - Optional custom timeout in milliseconds.
+ * @param signal - Optional AbortSignal for race-condition cancellation.
  * @returns Service result containing grounded summary and verified source links.
  */
 export async function requestOpportunityGrounding(
   profile: StudentProfile,
   opportunityQuery: string,
   fetcher?: FetchFunction,
-  timeoutMs?: number
+  timeoutMs?: number,
+  signal?: AbortSignal
 ): Promise<
   NexusServiceResult<{
     source: string;
@@ -244,7 +297,8 @@ export async function requestOpportunityGrounding(
       opportunityQuery: sanitizeTextInput(opportunityQuery, 200),
     },
     fetcher,
-    timeoutMs
+    timeoutMs,
+    signal
   );
 }
 
@@ -255,13 +309,15 @@ export async function requestOpportunityGrounding(
  * @param roadmap - Current roadmap milestones.
  * @param fetcher - Optional mock fetch implementation.
  * @param timeoutMs - Optional custom timeout in milliseconds.
+ * @param signal - Optional AbortSignal for race-condition cancellation.
  * @returns Service result containing the WeeklyBriefingReport.
  */
 export async function requestWeeklyBriefing(
   profile: StudentProfile,
   roadmap: RoadmapMilestone[],
   fetcher?: FetchFunction,
-  timeoutMs?: number
+  timeoutMs?: number,
+  signal?: AbortSignal
 ): Promise<NexusServiceResult<{ briefing: WeeklyBriefingReport }>> {
   return postToNexusApi<{ briefing: WeeklyBriefingReport }>(
     {
@@ -270,6 +326,7 @@ export async function requestWeeklyBriefing(
       roadmap,
     },
     fetcher,
-    timeoutMs
+    timeoutMs,
+    signal
   );
 }

@@ -42,7 +42,45 @@ export const ENGINE_CONSTANTS = {
   MAX_SKILL_CREDIT_DISCOUNT: 0.35,
   WEEKS_PER_MONTH: 4.33,
   DAYS_PER_WEEK: 7,
+  ANALYTICS_MAX_DAILY_CHART_HOURS: 4,
+  DAILY_STUDY_LOG_INCREMENT: 0.5,
+  SAVE_BANNER_TIMEOUT_MS: 3_000,
+  DEFAULT_SIMULATION_MONTHS: 12,
 } as const;
+
+export const SUPPORTED_CAREER_TARGETS = [
+  'Embedded Systems Engineer',
+  'Software Engineer',
+  'AI/ML Engineer',
+] as const;
+
+export const DISCOVERY_TECHNICAL_TOPICS = [
+  'Embedded C & Firmware',
+  'Algorithms & Systems Software',
+  'Edge AI & Signal Processing',
+  'Microcontrollers & IoT Sensors',
+  'Backend APIs & Distributed Systems',
+  'Data Science & Quantitative Math',
+  'VLSI & Digital Logic Design',
+  'Cybersecurity & Network Protocols',
+] as const;
+
+export const ROADMAP_PHASE_FILTERS = [
+  'All',
+  'Short-Term (0-3 Months)',
+  'Medium-Term (3-9 Months)',
+  'Long-Term (9-18 Months)',
+] as const;
+
+export const AGENT_QUICK_PROMPTS = [
+  'I am confused about my career options in ECE.',
+  'What should I learn next based on my skill gaps?',
+  'I have only 1.5 hours per day during exam month.',
+  'Suggest a practical hardware/software project for my budget.',
+  'Find internships and hackathons for my academic year.',
+  'Compare Embedded Systems Engineer vs Software Engineer.',
+  'What should I accomplish this week?',
+] as const;
 
 export const ACADEMIC_STAGES: AcademicStage[] = [
   'Class 10 Completed',

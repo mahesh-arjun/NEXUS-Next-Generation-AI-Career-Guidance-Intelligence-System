@@ -1,7 +1,17 @@
+/**
+ * @fileoverview Dynamic Career Roadmap module for NEXUS OS.
+ * Renders interactive timeline milestones, phase filters, target career switching,
+ * and custom milestone creation while preserving completed milestones.
+ */
+
 'use client';
 
 import React, { useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
+import {
+  ROADMAP_PHASE_FILTERS,
+  SUPPORTED_CAREER_TARGETS,
+} from '@/lib/nexus-config';
 import { RoadmapMilestone, StudentProfile } from '@/lib/nexus-types';
 import { ProblemSolverBanner } from './nexus-problem-banner';
 
@@ -18,13 +28,12 @@ export interface RoadmapIntelligenceModuleProps {
   isRecalculating: boolean;
 }
 
-const PHASES: ('All' | RoadmapMilestone['phase'])[] = [
-  'All',
-  'Short-Term (0-3 Months)',
-  'Medium-Term (3-9 Months)',
-  'Long-Term (9-18 Months)',
-];
-
+/**
+ * Interactive career roadmap timeline and milestone manager.
+ *
+ * @param props - RoadmapIntelligenceModuleProps.
+ * @returns Roadmap module JSX element.
+ */
 export function RoadmapIntelligenceModule({
   profile,
   roadmap,
@@ -74,7 +83,6 @@ export function RoadmapIntelligenceModule({
     <div className="space-y-6">
       <ProblemSolverBanner section="roadmap" />
 
-      {/* Header & Target Pathway Switcher */}
       <section
         aria-label="Roadmap Target Career Control"
         className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
@@ -97,11 +105,7 @@ export function RoadmapIntelligenceModule({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {[
-            'Embedded Systems Engineer',
-            'Software Engineer',
-            'AI/ML Engineer',
-          ].map((career) => (
+          {SUPPORTED_CAREER_TARGETS.map((career) => (
             <button
               key={career}
               type="button"
@@ -139,7 +143,7 @@ export function RoadmapIntelligenceModule({
           aria-label="Filter roadmap by timeline phase"
           className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0F1626] border border-slate-800 rounded-lg"
         >
-          {PHASES.map((p) => (
+          {ROADMAP_PHASE_FILTERS.map((p) => (
             <button
               key={p}
               type="button"

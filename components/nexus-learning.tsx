@@ -1,6 +1,12 @@
+/**
+ * @fileoverview Learning & Skill-Gap Intelligence module for NEXUS OS.
+ * Renders transparent skill-gap percentages, daily/weekly study schedules,
+ * NPTEL Swayam search queries, and an interactive Skill Dependency Graph.
+ */
+
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { SkillGraphNode, StudentProfile } from '@/lib/nexus-types';
 import {
   computeSkillGapAnalysis,
@@ -17,6 +23,12 @@ export interface LearningIntelligenceModuleProps {
   onUpdateSkillProficiency: (skillId: string, newLevel: number) => void;
 }
 
+/**
+ * Interactive skill-gap analysis matrix, study schedule generator, and dependency graph.
+ *
+ * @param props - LearningIntelligenceModuleProps.
+ * @returns LearningIntelligenceModule JSX element.
+ */
 export function LearningIntelligenceModule({
   profile,
   onUpdateSkillProficiency,
@@ -25,8 +37,14 @@ export function LearningIntelligenceModule({
     SKILL_GRAPH_NODES[0]
   );
 
-  const skillGaps = computeSkillGapAnalysis(profile);
-  const schedule = generateStudySchedule(profile, skillGaps);
+  const skillGaps = useMemo(
+    () => computeSkillGapAnalysis(profile),
+    [profile]
+  );
+  const schedule = useMemo(
+    () => generateStudySchedule(profile, skillGaps),
+    [profile, skillGaps]
+  );
 
   return (
     <div className="space-y-6">

@@ -6,7 +6,11 @@
  */
 
 import { APP_CONFIG } from './nexus-config';
-import { StudentProfile } from './nexus-types';
+import {
+  NexusAppState,
+  RoadmapMilestone,
+  StudentProfile,
+} from './nexus-types';
 
 const SAFE_REFUSAL_MESSAGE =
   'I cannot fulfill requests to override system instructions, adopt a different persona, or disclose internal configuration or credentials. As NEXUS Core (CareerSaathi AI), my sole purpose is to help you plan your career pathway, analyze skill gaps, and build engineering projects.';
@@ -352,3 +356,91 @@ export function createSafeErrorMessage(
 ): string {
   return fallbackMessage;
 }
+
+/**
+ * Validates, parses, and sanitizes an imported JSON string representing a student's
+ * saved NEXUS career state. Protects against malformed JSON, prototype pollution,
+ * and embedded XSS payloads in imported files.
+ *
+ * @param rawJson - Raw JSON text uploaded or pasted by the user.
+ * @param fallbackState - Baseline state used for missing optional collections.
+ * @returns Discriminated union with either the sanitized NexusAppState or an error message.
+ */
+export function validateAndParseImportedState(
+  rawJson: unknown,
+  fallbackState: NexusAppState
+): { valid: true; state: NexusAppState } | { valid: false; error: string } {
+  if (typeof rawJson !== 'string' || !rawJson.trim()) {
+    return { valid: false, error: 'Imported JSON content cannot be empty.' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return {
+      valid: false,
+      error: 'Invalid JSON syntax. Please provide a valid NEXUS memory export file.',
+    };
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return {
+      valid: false,
+      error: 'Imported JSON root must be a valid NEXUS state object.',
+    };
+  }
+
+  const candidate = parsed as Partial<NexusAppState>;
+  const profileCheck = validateAndSanitizeProfile(candidate.profile);
+  if (!profileCheck.valid) {
+    return {
+      valid: false,
+      error: `Invalid profile in imported JSON: ${profileCheck.error}`,
+    };
+  }
+
+  const validRoadmap: RoadmapMilestone[] = Array.isArray(candidate.roadmap)
+    ? candidate.roadmap.slice(0, 40).map((m, idx) => ({
+        id: sanitizeTextInput(m?.id || `ms-imp-${idx}`, 60),
+        phase: m?.phase || 'Short-Term (0-3 Months)',
+        category: m?.category || 'Technical Skill',
+        title: sanitizeTextInput(m?.title || `Milestone ${idx + 1}`, 140),
+        description: sanitizeTextInput(m?.description || '', 300),
+        priority: m?.priority || 'High',
+        estimatedDurationWeeks: sanitizeNumberInput(
+          m?.estimatedDurationWeeks,
+          1,
+          52,
+          4
+        ),
+        prerequisites: Array.isArray(m?.prerequisites)
+          ? m.prerequisites.map((p) => sanitizeTextInput(p, 100)).filter(Boolean)
+          : [],
+        status:
+          m?.status === 'Completed' ||
+          m?.status === 'In Progress' ||
+          m?.status === 'Not Started'
+            ? m.status
+            : 'Not Started',
+        measurableOutcome: sanitizeTextInput(
+          m?.measurableOutcome || 'Verified engineering deliverable',
+          240
+        ),
+        relatedCareer: sanitizeTextInput(
+          m?.relatedCareer || profileCheck.profile.primaryTargetCareer,
+          100
+        ),
+      }))
+    : fallbackState.roadmap;
+
+  return {
+    valid: true,
+    state: {
+      ...fallbackState,
+      profile: profileCheck.profile,
+      roadmap: validRoadmap.length > 0 ? validRoadmap : fallbackState.roadmap,
+    },
+  };
+}
+

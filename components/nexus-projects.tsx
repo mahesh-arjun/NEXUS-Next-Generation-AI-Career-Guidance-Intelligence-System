@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Project Studio module for NEXUS OS.
+ * Generates hardware- and budget-aware engineering project specifications
+ * complete with deliverables, milestone checklists, and GitHub repository layouts.
+ */
+
 'use client';
 
 import React, { useState } from 'react';
@@ -16,6 +22,12 @@ export interface ProjectStudioModuleProps {
   isGenerating: boolean;
 }
 
+/**
+ * Renders the NEXUS Project Studio generator and project specification cards.
+ *
+ * @param props - ProjectStudioModuleProps.
+ * @returns ProjectStudioModule JSX element.
+ */
 export function ProjectStudioModule({
   profile,
   projects,

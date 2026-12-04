@@ -8,6 +8,7 @@ import { ENGINE_CONSTANTS } from './nexus-config';
 import {
   AssessmentResponses,
   CareerRecommendation,
+  NexusAppState,
   OpportunityRecord,
   PathwaySimulationInput,
   PathwaySimulationOutput,
@@ -686,3 +687,59 @@ export function generateCustomProjectLocally(
     status: 'Recommended',
   };
 }
+
+/**
+ * Generates a structured Markdown Career Dossier & Weekly Action Sheet from the student's
+ * current NEXUS state for faculty mentorship reviews or placement preparation.
+ *
+ * @param state - Complete NexusAppState.
+ * @returns Formatted Markdown string summarizing readiness, skill gaps, roadmap, and projects.
+ */
+export function formatCareerDossierMarkdown(state: NexusAppState): string {
+  const { profile, roadmap, projects, opportunities } = state;
+  const readiness = calculateCareerReadiness(profile, roadmap);
+  const gaps = computeSkillGapAnalysis(profile);
+  const briefing = generateWeeklyBriefing(profile, roadmap, opportunities);
+
+  const lines: string[] = [
+    `# NEXUS (CareerSaathi AI) — Student Career Intelligence Dossier`,
+    `Generated Date: ${briefing.generatedAt}`,
+    ``,
+    `## 1. Student Academic & Career Context`,
+    `- **Name:** ${profile.name}`,
+    `- **Academic Stage:** ${profile.academicStage} (${profile.degree} — ${profile.branch})`,
+    `- **Institution Hub:** ${profile.institutionCity}`,
+    `- **Primary Target Pathway:** ${profile.primaryTargetCareer}`,
+    `- **Alternative Pathways:** ${profile.alternativeCareers.join(', ')}`,
+    `- **Daily Study Allocation:** ${profile.dailyStudyHours}h/day (${profile.dailyStudyHours * ENGINE_CONSTANTS.DAYS_PER_WEEK}h/week)`,
+    `- **Monthly Learning Budget:** INR ₹${profile.monthlyBudgetINR.toLocaleString('en-IN')}/month`,
+    `- **Overall Career Readiness Indicator (Estimate):** ${readiness.overallReadiness}% (Skill Index: ${readiness.skillReadiness}%, Milestones: ${readiness.completedMilestones}/${readiness.totalMilestones})`,
+    ``,
+    `## 2. Top 3 Weekly Priority Actions`,
+    ...briefing.topThreePriorityActions.map(
+      (a, idx) =>
+        `${idx + 1}. **${a.title}** (~${a.estimatedHours}h/wk) — ${a.reason}`
+    ),
+    ``,
+    `## 3. Priority Skill-Gap Audit & NPTEL / Documentation Queries`,
+    ...gaps.map(
+      (g) =>
+        `- **${g.skillName}** (${g.currentProficiency}% → ${g.targetRequirement}%, Gap: +${g.gapPercentage}%, Priority: ${g.priorityLevel}) | ${g.suggestedSearchQuery}`
+    ),
+    ``,
+    `## 4. Dynamic Career Roadmap Milestones`,
+    ...roadmap.map(
+      (m, idx) =>
+        `${idx + 1}. [${m.status}] **${m.title}** (${m.phase}, ~${m.estimatedDurationWeeks} wks) — Outcome: ${m.measurableOutcome}`
+    ),
+    ``,
+    `## 5. Portfolio Capstone Project Specifications`,
+    ...projects.map(
+      (p) =>
+        `- **${p.title}** (${p.difficulty}, ~${p.estimatedHours}h, Est. ₹${p.estimatedCostINR}) — Status: ${p.status}`
+    ),
+  ];
+
+  return lines.join('\n');
+}
+

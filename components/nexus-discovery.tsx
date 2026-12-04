@@ -1,13 +1,23 @@
+/**
+ * @fileoverview Multi-step Career Discovery Assessment module for NEXUS OS.
+ * Includes proper timer cleanup on unmount and delegates pathway cards to CareerRecommendationCards.
+ */
+
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw, ShieldAlert } from 'lucide-react';
+import {
+  DISCOVERY_TECHNICAL_TOPICS,
+  ENGINE_CONSTANTS,
+} from '@/lib/nexus-config';
 import {
   AssessmentResponses,
   CareerRecommendation,
   StudentProfile,
 } from '@/lib/nexus-types';
 import { ProblemSolverBanner } from './nexus-problem-banner';
+import { CareerRecommendationCards } from './nexus-discovery-cards';
 
 export interface CareerDiscoveryModuleProps {
   profile: StudentProfile;
@@ -19,17 +29,12 @@ export interface CareerDiscoveryModuleProps {
   isDiscovering: boolean;
 }
 
-const AVAILABLE_TOPICS = [
-  'Embedded C & Firmware',
-  'Algorithms & Systems Software',
-  'Edge AI & Signal Processing',
-  'Microcontrollers & IoT Sensors',
-  'Backend APIs & Distributed Systems',
-  'Data Science & Quantitative Math',
-  'VLSI & Digital Logic Design',
-  'Cybersecurity & Network Protocols',
-];
-
+/**
+ * Interactive 3-step career exploration questionnaire and compatibility report view.
+ *
+ * @param props - CareerDiscoveryModuleProps.
+ * @returns CareerDiscoveryModule JSX element.
+ */
 export function CareerDiscoveryModule({
   profile,
   assessment,
@@ -42,6 +47,15 @@ export function CareerDiscoveryModule({
   const [step, setStep] = useState<number>(1);
   const [form, setForm] = useState<AssessmentResponses>(assessment);
   const [savedBanner, setSavedBanner] = useState(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
 
   const toggleInterest = (topic: string) => {
     const exists = form.technicalInterests.includes(topic);
@@ -54,7 +68,12 @@ export function CareerDiscoveryModule({
   const handleSaveProgress = () => {
     onSaveAssessment(form);
     setSavedBanner(true);
-    setTimeout(() => setSavedBanner(false), 3000);
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      setSavedBanner(false);
+    }, ENGINE_CONSTANTS.SAVE_BANNER_TIMEOUT_MS);
   };
 
   const handleCompleteAssessment = async () => {
@@ -66,7 +85,6 @@ export function CareerDiscoveryModule({
     <div className="space-y-6">
       <ProblemSolverBanner section="discovery" />
 
-      {/* Ethical Guidance Disclaimer Banner */}
       <div className="p-4 rounded-xl bg-[#0F1626] border border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs text-amber-300 font-medium">
@@ -87,7 +105,6 @@ export function CareerDiscoveryModule({
         </button>
       </div>
 
-      {/* Multi-Step Interactive Assessment Card */}
       <section
         aria-label="Multi-Dimensional Career Discovery Questionnaire"
         className="p-5 rounded-xl bg-[#0F1626] border border-slate-800/90 space-y-5"
@@ -250,7 +267,7 @@ export function CareerDiscoveryModule({
                 2. Select technical domains that genuinely interest you:
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {AVAILABLE_TOPICS.map((topic) => {
+                {DISCOVERY_TECHNICAL_TOPICS.map((topic) => {
                   const active = form.technicalInterests.includes(topic);
                   return (
                     <button
@@ -397,140 +414,11 @@ export function CareerDiscoveryModule({
         )}
       </section>
 
-      {/* Career Compatibility Report Cards */}
-      <section
-        aria-label="Recommended Career Pathways"
-        className="space-y-4"
-      >
-        <div className="flex items-center justify-between">
-          <h2
-            className="text-lg font-semibold text-slate-100"
-            style={{ fontFamily: 'var(--font-display), sans-serif' }}
-          >
-            Recommended Career Pathways & Compatibility Breakdown
-          </h2>
-          <span className="text-xs text-slate-300">
-            Active Primary Target:{' '}
-            <strong className="text-cyan-300">
-              {profile.primaryTargetCareer}
-            </strong>
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {recommendations.map((rec) => {
-            const isSelected =
-              profile.primaryTargetCareer === rec.careerName;
-            return (
-              <article
-                key={rec.id}
-                aria-label={`${rec.careerName} recommendation`}
-                className={`p-5 rounded-xl bg-[#0F1626] border flex flex-col justify-between space-y-4 ${
-                  isSelected ? 'border-cyan-400/70' : 'border-slate-800/90'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div>
-                    <span className="text-[11px] font-mono text-cyan-300">
-                      Compatibility Indicator: {rec.fitScoreEstimate}%
-                      (Estimate)
-                    </span>
-                    <h3
-                      className="text-lg font-bold text-slate-100 mt-0.5"
-                      style={{ fontFamily: 'var(--font-display), sans-serif' }}
-                    >
-                      {rec.careerName}
-                    </h3>
-                  </div>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="p-3 rounded-lg bg-[#080C16] border border-slate-800/80">
-                      <span className="font-semibold text-emerald-300 block mb-1">
-                        Why Suitable for Your Profile:
-                      </span>
-                      <p className="text-slate-200 leading-relaxed">
-                        {rec.suitabilityExplanation}
-                      </p>
-                    </div>
-
-                    <div className="p-3 rounded-lg bg-[#080C16] border border-slate-800/80">
-                      <span className="font-semibold text-amber-300 block mb-1">
-                        Caution & Trade-offs:
-                      </span>
-                      <p className="text-slate-200 leading-relaxed">
-                        {rec.unsuitabilityOrCautionNotes}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 text-xs">
-                    <span className="font-semibold text-slate-200 block">
-                      Core Required Skills:
-                    </span>
-                    <div className="text-slate-300">
-                      {rec.requiredSkills
-                        .map((s) => `${s.name} (${s.requiredLevel}%)`)
-                        .join(' · ')}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 text-xs">
-                    <span className="font-semibold text-slate-200 block">
-                      Entry-Level Opportunities:
-                    </span>
-                    <p className="text-slate-300">
-                      {rec.entryLevelOpportunities.join(' · ')}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1 text-xs">
-                    <span className="font-semibold text-slate-200 block">
-                      Suggested First Project:
-                    </span>
-                    <p className="text-cyan-300">
-                      {rec.suggestedFirstProject}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1 text-xs">
-                    <span className="font-semibold text-slate-200 block">
-                      Next 3 Immediate Actions:
-                    </span>
-                    <ol className="list-decimal list-inside space-y-1 text-slate-300">
-                      {rec.nextThreeActions.map((act) => (
-                        <li key={act}>{act}</li>
-                      ))}
-                    </ol>
-                  </div>
-
-                  <div className="text-[11px] text-slate-300 pt-1">
-                    Alternative Pathways: {rec.alternativePathways.join(' · ')}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectTargetCareer(rec.careerName)}
-                  aria-label={
-                    isSelected
-                      ? `${rec.careerName} is your active target career`
-                      : `Set ${rec.careerName} as target career and recalculate roadmap`
-                  }
-                  className={`w-full py-2.5 px-4 rounded-lg text-xs font-semibold transition-colors ${
-                    isSelected
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      : 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
-                  }`}
-                >
-                  {isSelected
-                    ? '✓ Active Target Career (Roadmap Synced)'
-                    : `Set ${rec.careerName} as Target & Recalculate Roadmap`}
-                </button>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+      <CareerRecommendationCards
+        profile={profile}
+        recommendations={recommendations}
+        onSelectTargetCareer={onSelectTargetCareer}
+      />
     </div>
   );
 }
